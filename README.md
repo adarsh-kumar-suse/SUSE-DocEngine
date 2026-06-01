@@ -54,4 +54,21 @@ npm run check:final-parity
 - `tests/` and `e2e/` test suites
 
 
+Error Fix
+```
+DAPS render failed: missing Asciidoctor DocBook converter for docbook5 output. Phase: docbook_parse Check: docinfo xml, main adoc, vars adoc, npm install, @asciidoctor/docbook-converter > Error: missing converter for backend 'docbook5'. Processing aborted. > You might want to run the following command to support this backend: > npm install @asciidoctor/docbook-converter make: *** [/usr/share/daps/make/adoc2xml.mk:126: /home/ec2-user/SUSE-DocEngine/references/wso2/build/.adoc/rc_suse-rancher_wso2.xml] Error 1 ERROR: Converting the AsciiDoc sources to XML caused a fatal error. Check the asciidoctor message above for details.
+```
+
+## DAPS rendering note
+For UI-based DAPS rendering, DAPS must use the repo wrapper at `scripts/asciidoctor`. That wrapper loads `@asciidoctor/docbook-converter`, which is required for DAPS `docbook5` output.
+
+If the UI shows `missing converter for backend 'docbook5'`, verify the wrapper is executable:
+```bash
+chmod +x scripts/asciidoctor
+```
+
+If rendering then fails with `EACCES` while writing under `references/<project>/build`, fix ownership of that generated build folder:
+```bash
+sudo chown -R "$USER:$USER" references/<project>/build
+
 
