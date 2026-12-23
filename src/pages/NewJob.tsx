@@ -41,6 +41,7 @@ type PartnerPresetOption = {
   label: string;
   doctype: DocType | null;
   comingSoon: boolean;
+  custom?: boolean;
   sourceUrl?: string;
   sourceFileName?: string;
 };
@@ -92,6 +93,10 @@ export default function NewJob() {
   const [distinctiveText, setDistinctiveText] = React.useState('');
   const [partnerPresets, setPartnerPresets] = React.useState<PartnerPresetOption[]>([]);
   const [partnerPresetLoading, setPartnerPresetLoading] = React.useState(false);
+  const [addingPartner, setAddingPartner] = React.useState(false);
+  const [newPartnerName, setNewPartnerName] = React.useState('');
+  const [creatingPartner, setCreatingPartner] = React.useState(false);
+  const [partnerError, setPartnerError] = React.useState('');
 
   const [preview, setPreview] = React.useState<StructurePreview | null>(null);
   const [previewLoading, setPreviewLoading] = React.useState(false);
@@ -128,6 +133,27 @@ export default function NewJob() {
     structureInput.suseProducts.length > 0 &&
     partnerSupported &&
     doctypeCompatible;
+
+  const createPartner = async () => {
+    if (creatingPartner || !newPartnerName.trim()) return;
+    setCreatingPartner(true);
+    setPartnerError('');
+    try {
+      const response = await axios.post('/api/pipeline/partner-presets', { label: newPartnerName.trim() });
+      const partner = response.data.partner as PartnerPresetOption;
+      setPartnerPresets((prev) => [...prev.filter((entry) => entry.partnerKey !== partner.partnerKey), partner]);
+      setPartnerKey(partner.partnerKey);
+      setPartnerProduct('');
+      setValidation(null);
+      setPreview(null);
+      setNewPartnerName('');
+      setAddingPartner(false);
+    } catch (err) {
+      setPartnerError(toApiErrorMessage(err, 'Failed to add partner.'));
+    } finally {
+      setCreatingPartner(false);
+    }
+  };
 
   const requestPreview = React.useCallback(
     async (silent = false) => {
@@ -356,8 +382,12 @@ export default function NewJob() {
 
             <div className="space-y-3">
               <div>
-                <label className="block text-xs text-gray-500 uppercase tracking-widest mb-1">Primary Partner</label>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <label htmlFor="primary-partner" className="block text-xs text-gray-500 uppercase tracking-widest">Primary Partner</label>
+                  {doctype === 'rc' && <button type="button" className="text-xs font-semibold text-suse-pine hover:underline" disabled={creatingPartner || partnerPresetLoading} onClick={() => { setAddingPartner((prev) => !prev); setPartnerError(''); }}>+ Add partner</button>}
+                </div>
                 <select
+                  id="primary-partner"
                   value={partnerKey}
                   onChange={(event) => {
                     setPartnerKey(event.target.value);
@@ -365,7 +395,7 @@ export default function NewJob() {
                   }}
                   className="w-full bg-suse-dark/70 border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-suse-pine/60"
                 >
-                  {partnerPresets.map((partner) => {
+                  {partnerPresets.filter((partner) => partner.partnerKey !== 'custom').map((partner) => {
                     const restrictedByDocType = Boolean(partner.doctype && partner.doctype !== doctype);
                     const disabled = partner.comingSoon || restrictedByDocType;
                     const suffix = partner.comingSoon
@@ -381,6 +411,18 @@ export default function NewJob() {
                     );
                   })}
                 </select>
+                {doctype === 'rc' && addingPartner && (
+                  <div className="mt-3 rounded-lg border border-white/10 p-3 space-y-3">
+                    <p className="text-xs text-gray-400">Add a reusable partner to the RC list. New partners use the standard RC template.</p>
+                    <label htmlFor="new-partner-name" className="block text-xs text-gray-300">Partner name</label>
+                    <input id="new-partner-name" value={newPartnerName} maxLength={80} disabled={creatingPartner} onChange={(event) => setNewPartnerName(event.target.value)} placeholder="e.g. Plainsight" className="w-full bg-suse-dark/70 border border-white/10 rounded-lg px-3 py-2 text-sm text-white" />
+                    {partnerError && <p role="alert" className="text-xs text-red-300">{partnerError}</p>}
+                    <div className="flex gap-2">
+                      <button type="button" className="suse-button-outline disabled:opacity-50" disabled={creatingPartner || !newPartnerName.trim()} onClick={createPartner}>{creatingPartner ? 'Adding…' : 'Create partner'}</button>
+                      <button type="button" className="text-sm text-gray-400" disabled={creatingPartner} onClick={() => { setAddingPartner(false); setNewPartnerName(''); setPartnerError(''); }}>Cancel</button>
+                    </div>
+                  </div>
+                )}
                 {partnerPresetLoading ? (
                   <p className="mt-1 text-[11px] text-gray-500">Loading partner presets...</p>
                 ) : null}

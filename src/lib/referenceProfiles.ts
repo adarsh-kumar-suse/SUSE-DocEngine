@@ -474,7 +474,7 @@ const toNormalizedKey = (value: string) =>
     .trim();
 
 const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const TOKEN_BOUNDARY_CLASS = "A-Za-z0-9_-";
+const TOKEN_BOUNDARY_CLASS = "A-Za-z0-9_\\-";
 
 const buildBoundaryAwarePattern = (literal: string) =>
   new RegExp(

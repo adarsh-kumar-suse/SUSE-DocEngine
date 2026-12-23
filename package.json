@@ -10,6 +10,7 @@
         "clean": "rm -rf dist",
         "lint": "tsc --noEmit",
         "test:reference-profiles": "tsx --test tests/referenceProfiles.test.ts",
+        "test:rc-partners": "node --test tests/customRcPartners.test.mjs",
         "check:final-parity": "node scripts/check-final-parity.mjs",
         "python-setup": "python3 -m pip install -r backend/requirements.txt",
         "test:e2e": "python3 -m pytest",
