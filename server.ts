@@ -164,6 +164,7 @@ type PartnerPresetDefinition = {
   sourceFileName: string;
   templatePath: string;
   comingSoon: boolean;
+  custom?: boolean;
 };
 
 type PipelineWorkspaceRecord = {
@@ -251,6 +252,12 @@ const openCollaborationDb = () => {
   collaborationDb = new DatabaseSync(COLLAB_DB_FILE);
   collaborationDb.exec("PRAGMA foreign_keys = ON;");
   collaborationDb.exec(`
+    CREATE TABLE IF NOT EXISTS custom_rc_partners (
+      partner_key TEXT PRIMARY KEY,
+      label TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
     CREATE TABLE IF NOT EXISTS user_profiles (
       id TEXT PRIMARY KEY,
       email TEXT NOT NULL,
@@ -1497,7 +1504,9 @@ const buildReferenceContext = (
   ).trim();
 
   const suseProductSlug = toSlug(rawSuseProduct, "suse-ai");
-  const partnerSlug = toSlug(rawPartnerName, "clearml");
+  const explicitPreset = String(metadata?.preset_partner_key || "").trim();
+  const customPreset = explicitPreset ? readPartnerPresetRegistry().find((entry) => entry.custom && entry.partnerKey === explicitPreset) : undefined;
+  const partnerSlug = customPreset?.partnerKey || toSlug(rawPartnerName, "clearml");
   const partnerProductSlug = toSlug(rawPartnerProduct, "clearml");
   const docTypePrefix = toDocTypePrefix(rawDocType);
   const profileResolution = resolveReferenceProfile(rawPartnerName, requestedProfileId);
@@ -1526,9 +1535,9 @@ const buildReferenceContext = (
     suseProductSlug,
     suseProductDisplay: toDisplayNameFromSlug(rawSuseProduct, "SUSE AI"),
     partnerSlug,
-    partnerDisplay: toDisplayNameFromSlug(rawPartnerName, "Partner"),
+    partnerDisplay: customPreset?.label || toDisplayNameFromSlug(rawPartnerName, "Partner"),
     partnerProductSlug,
-    partnerProductDisplay: toDisplayNameFromSlug(rawPartnerProduct, "Partner Product"),
+    partnerProductDisplay: customPreset ? rawPartnerProduct : toDisplayNameFromSlug(rawPartnerProduct, "Partner Product"),
     pipelineName,
   };
 };
@@ -1610,6 +1619,12 @@ const syncReferenceVarsFile = (
   const preset = readPartnerPresetRegistry().find(
     (entry) => entry.partnerKey === String(context.partnerSlug || "").trim().toLowerCase() && !entry.comingSoon,
   );
+  if (preset?.custom) {
+    // Custom RC vars are seeded per document; subsequent transformations must not overwrite author edits.
+    if (fs.existsSync(varsPath)) return;
+    writeWorkspaceNormalizedFile(varsPath, buildCustomRcVars(context));
+    return;
+  }
   if (preset) {
     const canonical = getPartnerPresetTemplateContent(preset);
     const current = fs.existsSync(varsPath) ? fs.readFileSync(varsPath, "utf8") : "";
@@ -1915,6 +1930,9 @@ const parseRefsetupStructureInput = (payload: unknown): RefsetupStructureInput =
     );
   }
   const partnerProduct = typeof body.partnerProduct === "string" ? body.partnerProduct.trim() : "";
+  if (preset.custom && partnerProduct && (partnerProduct.length > 100 || !/^[A-Za-z0-9][A-Za-z0-9 .&()+_-]*$/.test(partnerProduct))) {
+    throw asApiError(400, "INVALID_INPUT", "Partner product must be a single plain-text name (up to 100 characters).");
+  }
   const distinctiveText = typeof body.distinctiveText === "string" ? body.distinctiveText.trim() : "";
   return {
     doctype: doctypeRaw,
@@ -1940,7 +1958,7 @@ const buildRefsetupDocumentBase = (input: RefsetupStructureInput) => {
 };
 
 const readPartnerPresetRegistry = () => {
-  if (partnerPresetRegistryCache) return partnerPresetRegistryCache;
+  if (partnerPresetRegistryCache) return [...partnerPresetRegistryCache, ...readCustomRcPartners()];
   if (!fs.existsSync(PARTNER_TEMPLATE_REGISTRY_FILE)) {
     throw asApiError(500, "PIPELINE_PRESET_REGISTRY_MISSING", "Partner preset registry file is missing.");
   }
@@ -1983,7 +2001,32 @@ const readPartnerPresetRegistry = () => {
     throw asApiError(500, "PIPELINE_PRESET_REGISTRY_INVALID", "Partner preset registry has no valid entries.");
   }
   partnerPresetRegistryCache = sanitized;
-  return partnerPresetRegistryCache;
+  return [...partnerPresetRegistryCache, ...readCustomRcPartners()];
+};
+
+const readCustomRcPartners = (): PartnerPresetDefinition[] => {
+  const rows = openCollaborationDb().prepare("SELECT partner_key, label FROM custom_rc_partners ORDER BY label COLLATE NOCASE").all() as Array<{ partner_key: string; label: string }>;
+  return rows.map((row) => ({ partnerKey: row.partner_key, label: row.label, doctype: "rc",
+    sourceUrl: "", sourceFileName: "", templatePath: "", comingSoon: false, custom: true }));
+};
+
+const addCustomRcPartner = (rawLabel: unknown) => {
+  const label = requireString(rawLabel, "label").replace(/ +/g, " ");
+  // Reject control characters, markup/attribute injection, path separators and platform-reserved names.
+  if (label.length > 80 || !/^[A-Za-z0-9][A-Za-z0-9 .&()+_-]*$/.test(label)) {
+    throw asApiError(400, "INVALID_INPUT", "Use a partner name of 1–80 characters with letters, numbers, spaces, or . & ( ) + _ -.");
+  }
+  const partnerKey = toProjectSlug(label, "");
+  if (!partnerKey || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/.test(partnerKey)) {
+    throw asApiError(400, "INVALID_INPUT", "That partner name is reserved.");
+  }
+  const presets = readPartnerPresetRegistry();
+  if (presets.some((entry) => entry.partnerKey === partnerKey || entry.label.toLowerCase() === label.toLowerCase())) {
+    throw asApiError(409, "PARTNER_EXISTS", "This partner already exists. Select it from the list.");
+  }
+  const result = openCollaborationDb().prepare("INSERT OR IGNORE INTO custom_rc_partners (partner_key, label, created_at) VALUES (?, ?, ?)").run(partnerKey, label, nowIso());
+  if (!result.changes) throw asApiError(409, "PARTNER_EXISTS", "This partner already exists. Select it from the list.");
+  return getPartnerPresetDefinition(partnerKey);
 };
 
 const listPartnerPresetDefinitions = () => readPartnerPresetRegistry().map((entry) => ({ ...entry }));
@@ -2007,6 +2050,7 @@ const getPartnerPresetDefinition = (partnerKeyRaw: string, opts?: { allowComingS
 };
 
 const getPartnerPresetTemplateContent = (preset: PartnerPresetDefinition) => {
+  if (preset.custom) throw asApiError(400, "INVALID_INPUT", "Custom RC partners require document-specific variables.");
   const templateAbs = path.join(process.cwd(), preset.templatePath);
   const resolved = path.resolve(templateAbs);
   if (!resolved.startsWith(`${path.resolve(process.cwd())}${path.sep}`)) {
@@ -2425,6 +2469,25 @@ const validateRefsetupStructure = (input: RefsetupStructureInput) => {
   };
 };
 
+const buildCustomRcVars = (context: ReferenceContext) => {
+  const vars = buildProfileVarsData(context, resolveReferenceProfile("", "generic").profile);
+  // A newly created RC is a draft, not a validated architecture. Unknown versions are marked TBD; URLs remain blank.
+  Object.assign(vars, {
+    "article-id": context.baseName.replace(/_/g, "-"),
+    "suse-product": context.suseProductDisplay, "suse-product-long": context.suseProductDisplay,
+    "suse-product-brand": context.suseProductDisplay,
+    "partner": context.partnerDisplay, "partner-brand": context.partnerDisplay,
+    "partner-product": context.partnerProductDisplay, "partner-product-long": context.partnerProductDisplay,
+    "partner-provider": context.partnerDisplay, "partner-website": "",
+    "description": "Draft reference configuration for {suse-product} and {partner-product}.",
+    "description-social": "Reference configuration draft", "executive-summary": "Describe the solution and validation results here.",
+    "comp1-version1": "TBD", "comp2-version1": "TBD", "sai-version": "TBD", "cml-version": "TBD",
+    "sai-website": "", "cml-website": "", "rev1-description": "Initial draft.", "rev2-description": "Draft metadata.",
+  });
+  return "// Custom RC partner — complete versions, URLs and validation before publication.\n" +
+    Object.entries(vars).sort(([a], [b]) => a.localeCompare(b)).map(([key, value]) => `:${key}: ${value ?? ""}`).join("\n") + "\n";
+};
+
 const createRefsetupWorkspace = (input: RefsetupStructureInput) => {
   const validation = validateRefsetupStructure(input);
   if (!validation.ok) {
@@ -2468,7 +2531,16 @@ const createRefsetupWorkspace = (input: RefsetupStructureInput) => {
     ensureDcFailureLevelError(dcTemplate.replace(/MAIN="template_main"/g, `MAIN="${preview.documentbase}.adoc"`)),
   );
   writeWorkspaceNormalizedFile(docinfoPath, fs.readFileSync(path.join(templatesRoot, "template_docinfo"), "utf8"));
-  writeWorkspaceNormalizedFile(varsPath, getPartnerPresetTemplateContent(preset));
+  if (preset.custom) {
+    const context = buildReferenceContext(undefined, {
+      partner_display: preset.label, partner_product_display: input.partnerProduct || preset.label,
+      suse_product_display: input.suseProducts.map((code) => REFSETUP_SUSE_PRODUCT_INDEX.get(code)!.label).join(", "),
+      doc_type: input.doctype, profileId: "generic", preset_partner_key: preset.partnerKey,
+    }, preview.documentbase);
+    writeWorkspaceNormalizedFile(varsPath, buildCustomRcVars(context));
+  } else {
+    writeWorkspaceNormalizedFile(varsPath, getPartnerPresetTemplateContent(preset));
+  }
   let mainTemplate = fs.readFileSync(path.join(templatesRoot, `template_main-${preview.input.doctype}`), "utf8");
   mainTemplate = mainTemplate.replace(/include::\.\/template_vars\[\]/g, `include::./${preview.documentbase}-vars.adoc[]`);
   writeWorkspaceNormalizedFile(mainAdocPath, mainTemplate);
@@ -2512,7 +2584,7 @@ const createRefsetupWorkspace = (input: RefsetupStructureInput) => {
     docinfo_file: `adoc/${preview.documentbase}-docinfo.xml`,
     media_dir: "media/src",
     reference_profile: {
-      profileId: resolveReferenceProfile(preview.partnerFolder, "").profile.id,
+      profileId: preset.custom ? "generic" : resolveReferenceProfile(preview.partnerFolder, "").profile.id,
       presetPartnerKey: preset.partnerKey,
     },
     template_source: CANONICAL_TEMPLATE_SOURCE,
@@ -5903,6 +5975,7 @@ async function startServer() {
         comingSoon: entry.comingSoon,
         sourceUrl: entry.sourceUrl,
         sourceFileName: entry.sourceFileName,
+        custom: Boolean(entry.custom),
       }));
       return res.json({ partners });
     } catch (error: unknown) {
@@ -5912,6 +5985,20 @@ async function startServer() {
       }
       const message = error instanceof Error ? error.message : "Failed to load partner presets.";
       return sendApiError(res, 500, "PIPELINE_PARTNER_PRESETS_FAILED", message);
+    }
+  });
+
+  app.post("/api/pipeline/partner-presets", requireAuth, (req: AuthedRequest, res) => {
+    try {
+      const partner = addCustomRcPartner(req.body?.label);
+      return res.status(201).json({ partner: { partnerKey: partner.partnerKey, label: partner.label,
+        doctype: partner.doctype, comingSoon: false, custom: true } });
+    } catch (error: unknown) {
+      if (typeof error === "object" && error && "status" in error && "payload" in error) {
+        const typed = error as { status: number; payload: ApiErrorPayload };
+        return sendApiError(res, typed.status, typed.payload.code, typed.payload.message, typed.payload.details);
+      }
+      return sendApiError(res, 500, "PARTNER_CREATE_FAILED", "Failed to create the partner.");
     }
   });
 
@@ -5955,15 +6042,16 @@ async function startServer() {
       if (!effectiveProjectId) {
         return sendApiError(res, 500, "PROJECT_RESOLUTION_FAILED", "Failed to resolve project for pipeline workspace.");
       }
-      requireProjectRole(authUser.id, effectiveProjectId, ["owner", "editor", "viewer"]);
+      requireProjectRole(authUser.id, effectiveProjectId, ["owner", "editor"]);
       const workspace = createRefsetupWorkspace(input);
       const partnerPreset = getPartnerPresetDefinition(workspace.presetPartnerKey);
       const setupMetadata = {
         source_name: workspace.documentbase,
         partner_display: partnerPreset.label,
         partner_product_display: input.partnerProduct || partnerPreset.label,
-        suse_product_display: input.suseProducts.join(", "),
+        suse_product_display: partnerPreset.custom ? input.suseProducts.map((code) => REFSETUP_SUSE_PRODUCT_INDEX.get(code)!.label).join(", ") : input.suseProducts.join(", "),
         doc_type: input.doctype,
+        ...(partnerPreset.custom ? { profileId: "generic", preset_partner_key: partnerPreset.partnerKey } : {}),
       };
       const context = buildReferenceContext(undefined, setupMetadata, workspace.documentbase);
       writeWorkspaceNormalizedFile(path.join(process.cwd(), workspace.docinfoPath), buildReferenceDocInfoContent(context));
@@ -6002,10 +6090,10 @@ async function startServer() {
         googleDocTitle: workspace.documentbase,
         projectSetup: {
           documentType: input.doctype === "gs" ? "getting-started" : "reference",
-          partnerName: workspace.partnerFolder,
-          partnerProduct: input.partnerProduct || "",
-          suseProduct: input.suseProducts.join(","),
-          profileId: resolveReferenceProfile(workspace.partnerFolder, "").profile.id,
+          partnerName: partnerPreset.custom ? partnerPreset.label : workspace.partnerFolder,
+          partnerProduct: input.partnerProduct || (partnerPreset.custom ? partnerPreset.label : ""),
+          suseProduct: partnerPreset.custom ? setupMetadata.suse_product_display : input.suseProducts.join(","),
+          profileId: partnerPreset.custom ? "generic" : resolveReferenceProfile(workspace.partnerFolder, "").profile.id,
         },
         metadata: {
           ...setupMetadata,
@@ -7745,7 +7833,7 @@ async function startServer() {
     serveDistBundle();
   }
 
-  app.listen(PORT, "0.0.0.0", () => {
+  app.listen(PORT, process.env.HOST || "0.0.0.0", () => {
     console.log(`SUSE DocEngine Server running on ${DEFAULT_APP_URL}`);
   });
 }
