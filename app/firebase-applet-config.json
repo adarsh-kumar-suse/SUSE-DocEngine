@@ -1,0 +1,10 @@
+{
+  "apiKey": "local-placeholder-key",
+  "appId": "1:000000000000:web:0000000000000000000000",
+  "authDomain": "localhost",
+  "firestoreDatabaseId": "(default)",
+  "measurementId": "",
+  "messagingSenderId": "000000000000",
+  "projectId": "docengine-local",
+  "storageBucket": "docengine-local.appspot.com"
+}

@@ -1,0 +1,56 @@
+// Refsetup generic partner
+:article-id: rc_suse-rancher_silver-path
+:docslug: rc_suse-rancher_silver-path
+:base-name: rc_suse-rancher_silver-path
+:rc: 1
+:suse-product: SUSE Rancher Prime
+:suse-product-long: SUSE Rancher Prime
+:suse-product-provider: SUSE
+:partner: silver-path
+:partner-provider: silver-path
+:partner-product: 
+:partner-product-long: 
+:comp1: SUSE Rancher Prime
+:comp1-long: SUSE Rancher Prime
+:comp1-provider: SUSE
+:comp2: 
+:comp2-long: 
+:comp2-provider: silver-path
+:doctitle: SUSE Rancher Prime and silver-path
+:title: SUSE Rancher Prime and silver-path
+:docsubtitle: Reference Configuration
+:subtitle: Reference Configuration
+:rev1-date: 
+:rev1-description: 
+:docdate: 
+:comp1-brand: 
+:comp1-version1: 
+:comp1-website: 
+:comp1-docs: 
+:comp2-brand: 
+:comp2-version1: 
+:comp2-website: 
+:comp2-docs: 
+:usecase: 
+:description: 
+:description-social: 
+:executive-summary: 
+:metatask1: 
+:author1-firstname: 
+:author1-surname: 
+:author1-jobtitle: 
+:author1-orgname: 
+:metatask2: 
+:metatask3: 
+:author2-firstname: 
+:author2-surname: 
+:author2-jobtitle: 
+:author2-orgname: 
+:author3-firstname: 
+:author3-surname: 
+:author3-jobtitle: 
+:author3-orgname: 
+:disclaimer: 
+
+:proof-brand: FirProofRC
+:proof-name: {proof-brand}

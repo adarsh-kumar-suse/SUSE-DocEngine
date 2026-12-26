@@ -1,0 +1,118 @@
+# SUSE DocEngine standalone portable lab. The optional management profile adds pgAdmin.
+services:
+  postgres:
+    image: postgres:17-bookworm@sha256:b05ed042e6779f57c6a9b67eb475035c254a7ac8b6dfb1280491aa5bd83da3b8
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      DOCENGINE_DB_USER: ${DOCENGINE_DB_USER:?set DOCENGINE_DB_USER}
+      DOCENGINE_DB_PASSWORD: ${DOCENGINE_DB_PASSWORD:?set DOCENGINE_DB_PASSWORD}
+    ports: ["127.0.0.1:${POSTGRES_PORT:?set POSTGRES_PORT}:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/init-app.sh:/docker-entrypoint-initdb.d/10-docengine.sh:ro
+    networks: [storage, access]
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB && test -s /var/lib/postgresql/data/PG_VERSION"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+  minio:
+    image: ${DOCENGINE_MINIO_IMAGE:-suse-doc-engine-minio:portable-local}
+    build: ./minio
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD}
+      S3_BUCKET: ${S3_BUCKET:?set S3_BUCKET}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?set S3_ACCESS_KEY}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?set S3_SECRET_KEY}
+    ports:
+      - "127.0.0.1:${MINIO_API_PORT:?set MINIO_API_PORT}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:?set MINIO_CONSOLE_PORT}:9001"
+    volumes: [miniodata:/data]
+    networks: [storage, access]
+    healthcheck:
+      test: [CMD, /usr/local/bin/bootstrap, health]
+      interval: 5s
+      timeout: 3s
+      retries: 40
+    restart: unless-stopped
+  daps-renderer:
+    image: ${DOCENGINE_DAPS_IMAGE:-suse-doc-engine-daps:portable-local}
+    build: ./renderer
+    environment:
+      DAPS_RENDER_TOKEN: ${DAPS_RENDER_TOKEN:?set DAPS_RENDER_TOKEN}
+    networks: [render]
+    volumes: [render_spool:/render-spool]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: [CMD, /usr/bin/python3, -c, "import urllib.request,os; r=urllib.request.Request('http://127.0.0.1:8080/health',headers={'Authorization':'Bearer '+os.environ['DAPS_RENDER_TOKEN']}); assert urllib.request.urlopen(r,timeout=8).status==200"]
+      interval: 10s
+      timeout: 9s
+      retries: 12
+    restart: unless-stopped
+  suse-doc-engine:
+    image: ${DOCENGINE_APP_IMAGE:-suse-doc-engine:v6}
+    build: ./app
+    environment:
+      APP_URL: http://${APP_HOST:-127.0.0.1}:${APP_PORT:?set APP_PORT}
+      CORS_ORIGINS: http://${APP_HOST:-127.0.0.1}:${APP_PORT:?set APP_PORT}
+      SESSION_COOKIE_NAME: docengine_${COMPOSE_PROJECT_NAME:-docengine-portable}_session
+      DATABASE_URL: postgresql://${DOCENGINE_DB_USER}:${DOCENGINE_DB_PASSWORD}@postgres:5432/${POSTGRES_DB}
+      S3_ENDPOINT: http://minio:9000
+      S3_BUCKET: ${S3_BUCKET}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY}
+      S3_SECRET_KEY: ${S3_SECRET_KEY}
+      DAPS_RENDER_URL: http://daps-renderer:8080
+      DAPS_RENDER_TOKEN: ${DAPS_RENDER_TOKEN}
+    ports: ["127.0.0.1:${APP_PORT:?set APP_PORT}:3000"]
+    depends_on:
+      postgres: {condition: service_healthy}
+      minio: {condition: service_healthy}
+      daps-renderer: {condition: service_healthy}
+    networks: [access, render, storage]
+    volumes:
+      - appdata:/app/local-data
+      - references:/app/references
+      - render_spool:/render-spool
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: [CMD-SHELL, "curl -fsS -o /dev/null -H 'Host: ${APP_HOST:-127.0.0.1}:${APP_PORT}' http://127.0.0.1:3000/"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+  pgadmin:
+    profiles: [management]
+    image: dpage/pgadmin4@sha256:be5b963a2c81bef2aef121e88d0258842b9594f096d83eb95ab6b11f071e1077
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL:?set PGADMIN_DEFAULT_EMAIL}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD:?set PGADMIN_DEFAULT_PASSWORD}
+      PGADMIN_LISTEN_PORT: 8080
+      PGADMIN_SERVER_JSON_FILE: /tmp/docengine-servers.json
+      DOCENGINE_PGADMIN_DB: ${POSTGRES_DB}
+      DOCENGINE_PGADMIN_USER: ${POSTGRES_USER}
+    entrypoint: ["/bin/sh", "/bootstrap/pgadmin-start.sh"]
+    ports: ["127.0.0.1:${PGADMIN_PORT:?set PGADMIN_PORT}:8080"]
+    volumes:
+      - pgadmindata:/var/lib/pgadmin
+      - ./postgres/pgadmin-start.sh:/bootstrap/pgadmin-start.sh:ro
+    networks: [storage, access]
+    depends_on:
+      postgres: {condition: service_healthy}
+    restart: unless-stopped
+networks:
+  access: {}
+  storage: {internal: true}
+  render: {internal: true}
+volumes:
+  pgdata: {name: "${COMPOSE_PROJECT_NAME}_${PGDATA_VOLUME:-postgres-data}"}
+  miniodata: {name: "${COMPOSE_PROJECT_NAME}_${MINIO_DATA_VOLUME:-minio-data}"}
+  appdata: {name: "${COMPOSE_PROJECT_NAME}_${APP_DATA_VOLUME:-app-data}"}
+  references: {name: "${COMPOSE_PROJECT_NAME}_${REFERENCES_VOLUME:-references}"}
+  render_spool: {name: "${COMPOSE_PROJECT_NAME}_${RENDER_VOLUME:-render-spool}"}
+  pgadmindata: {name: "${COMPOSE_PROJECT_NAME}_${PGADMIN_DATA_VOLUME:-pgadmin-data}"}

@@ -1,0 +1,286 @@
+:docinfo:
+include::./common_docinfo_vars.adoc[]include::./common_docinfo_vars.adoc[]
+include::./rc_suse-rancher_silver-path-vars.adoc[]
+[#art-{article-id}]
+
+// = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+// SUSE Technical Reference Documentation
+// {docsubtitle}
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+//
+// DOCUMENT ATTRIBUTES AND VARIABLES
+//
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+// 1. Define variables (document attributes) in the vars file.
+// 2. Develop content and reference variables in the adoc file.
+// 3. Update the docinfo.xml file as needed.
+// 4. Update DC file (at a minimum, deactivate DRAFT mode)
+//
+// For further guidance, see
+//   https://github.com/SUSE/technical-reference-documentation/blob/main/common/templates/start/README.md
+// = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+
+= {doctitle}: {docsubtitle}
+
+// stage-template-body-start
+== Introduction
+
+Verification product {proof-name}.
+
+Provide a concise introduction to the solution, scope, and value proposition.
+
+=== Scope
+
+Describe what is covered and not covered by this document.
+
+=== Audience
+
+Describe who should read this guide and any prerequisites for readers.
+
+== Business aspect
+
+Summarize the business context and primary goals.
+
+== Architectural overview
+
+Describe the high-level architecture and major design decisions.
+
+== Solution component overview
+
+Summarize major software and infrastructure components.
+
+== Software components
+
+List software components, versions, and compatibility notes.
+
+== Hardware components
+
+List infrastructure requirements and tested hardware assumptions.
+
+== Deployment prerequisites and requirements
+
+Describe environment prerequisites, access requirements, and dependencies.
+
+== Deployment
+
+Provide an ordered deployment flow with key validation checkpoints.
+
+== Validation
+
+Describe how to validate that the solution is functioning correctly.
+
+== Operational considerations
+
+Document monitoring, observability, upgrades, and failure handling considerations.
+
+== Summary
+
+Summarize outcomes, key tradeoffs, and recommended next steps.
+
+== Frequently Asked Questions (FAQ)
+
+Capture common business and technical questions with clear answers.
+
+== Additional extracted content
+
+=== Cluster configuration 1
+
+Verify the management network and the storage interface before adding worker nodes.
+Record the address of each node in the deployment inventory.
+
+Confirm that the cluster reports all nodes as ready.
+Check the service endpoints and record the results.
+
+
+=== Cluster configuration 2
+
+Verify the management network and the storage interface before adding worker nodes.
+Record the address of each node in the deployment inventory.
+
+Confirm that the cluster reports all nodes as ready.
+Check the service endpoints and record the results.
+
+
+=== Cluster configuration 3
+
+Verify the management network and the storage interface before adding worker nodes.
+Record the address of each node in the deployment inventory.
+
+Confirm that the cluster reports all nodes as ready.
+Check the service endpoints and record the results.
+
+
+=== Cluster configuration 4
+
+Verify the management network and the storage interface before adding worker nodes.
+Record the address of each node in the deployment inventory.
+
+Confirm that the cluster reports all nodes as ready.
+Check the service endpoints and record the results.
+
+
+=== Cluster configuration 5
+
+Verify the management network and the storage interface before adding worker nodes.
+Record the address of each node in the deployment inventory.
+
+Confirm that the cluster reports all nodes as ready.
+Check the service endpoints and record the results.
+
+
+=== Cluster configuration 6
+
+Verify the management network and the storage interface before adding worker nodes.
+Record the address of each node in the deployment inventory.
+
+Confirm that the cluster reports all nodes as ready.
+Check the service endpoints and record the results.
+
+
+=== Cluster configuration 7
+
+Verify the management network and the storage interface before adding worker nodes.
+Record the address of each node in the deployment inventory.
+
+Confirm that the cluster reports all nodes as ready.
+Check the service endpoints and record the results.
+
+
+=== Cluster configuration 8
+
+Verify the management network and the storage interface before adding worker nodes.
+Record the address of each node in the deployment inventory.
+
+Confirm that the cluster reports all nodes as ready.
+Check the service endpoints and record the results.
+
+
+=== Cluster configuration 9
+
+Verify the management network and the storage interface before adding worker nodes.
+Record the address of each node in the deployment inventory.
+
+Confirm that the cluster reports all nodes as ready.
+Check the service endpoints and record the results.
+
+
+=== Cluster configuration 10
+
+Verify the management network and the storage interface before adding worker nodes.
+Record the address of each node in the deployment inventory.
+
+Confirm that the cluster reports all nodes as ready.
+Check the service endpoints and record the results.
+
+
+=== Cluster configuration 11
+
+Verify the management network and the storage interface before adding worker nodes.
+Record the address of each node in the deployment inventory.
+
+Confirm that the cluster reports all nodes as ready.
+Check the service endpoints and record the results.
+
+
+=== Cluster configuration 12
+
+Verify the management network and the storage interface before adding worker nodes.
+Record the address of each node in the deployment inventory.
+
+Confirm that the cluster reports all nodes as ready.
+Check the service endpoints and record the results.
+
+
+=== Cluster configuration 13
+
+Verify the management network and the storage interface before adding worker nodes.
+Record the address of each node in the deployment inventory.
+
+Confirm that the cluster reports all nodes as ready.
+Check the service endpoints and record the results.
+
+
+=== Cluster configuration 14
+
+Verify the management network and the storage interface before adding worker nodes.
+Record the address of each node in the deployment inventory.
+
+Confirm that the cluster reports all nodes as ready.
+Check the service endpoints and record the results.
+
+
+=== Cluster configuration 15
+
+Verify the management network and the storage interface before adding worker nodes.
+Record the address of each node in the deployment inventory.
+
+Confirm that the cluster reports all nodes as ready.
+Check the service endpoints and record the results.
+
+
+=== Cluster configuration 16
+
+Verify the management network and the storage interface before adding worker nodes.
+Record the address of each node in the deployment inventory.
+
+Confirm that the cluster reports all nodes as ready.
+Check the service endpoints and record the results.
+
+
+=== Cluster configuration 17
+
+Verify the management network and the storage interface before adding worker nodes.
+Record the address of each node in the deployment inventory.
+
+Confirm that the cluster reports all nodes as ready.
+Check the service endpoints and record the results.
+
+
+=== Cluster configuration 18
+
+Verify the management network and the storage interface before adding worker nodes.
+Record the address of each node in the deployment inventory.
+
+Confirm that the cluster reports all nodes as ready.
+Check the service endpoints and record the results.
+
+
+=== Cluster configuration 19
+
+Verify the management network and the storage interface before adding worker nodes.
+Record the address of each node in the deployment inventory.
+
+Confirm that the cluster reports all nodes as ready.
+Check the service endpoints and record the results.
+
+
+=== Cluster configuration 20
+
+Verify the management network and the storage interface before adding worker nodes.
+Record the address of each node in the deployment inventory.
+
+Confirm that the cluster reports all nodes as ready.
+Check the service endpoints and record the results.
+// stage-template-body-end
+
+// = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+// Do not modify below this break.
+// = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+
+++++
+<?pdfpagebreak?>
+++++
+
+:leveloffset: 0
+
+== Legal notice
+include::common_trd_legal_notice.adoc[]
+
+++++
+<?pdfpagebreak?>
+++++
+
+:leveloffset: 0
+include::common_gfdl1.2_i.adoc[]
+
+//end

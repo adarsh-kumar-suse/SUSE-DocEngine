@@ -1,0 +1,87 @@
+<!-- https://tdg.docbook.org/tdg/5.2/info -->
+
+<dm:docmanager xmlns:dm="urn:x-suse:ns:docmanager">
+    <dm:bugtracker>
+        <dm:url>https://github.com/SUSE/technical-reference-documentation/issues/new</dm:url>
+        <dm:product>{doctitle}</dm:product>
+    </dm:bugtracker>
+</dm:docmanager>
+
+<meta name="series">Technical References</meta>
+<meta name="type">Reference Configuration</meta>
+<meta name="profile">generic</meta>
+
+<title>{doctitle}</title>
+<subtitle>{docsubtitle}</subtitle>
+
+<meta name="description">{description}</meta>
+<meta name="social-desc">{description-social}</meta>
+
+<meta name="task">
+    <phrase>{metatask1}</phrase>
+    <phrase>{metatask2}</phrase>
+    <phrase>{metatask3}</phrase>
+</meta>
+
+<meta name="productname">
+  <productname version="{comp1-version1}">{comp1-long}</productname>
+  <productname version="{comp2-version1}">{comp2-long}</productname>
+</meta>
+
+<productname>{comp1} {comp1-version1}, {comp2} {comp2-version1}</productname>
+
+<meta name="platform">{comp1-long} {comp1-version1}</meta>
+<meta name="platform">{comp2-long} {comp2-version1}</meta>
+<meta name="techpartner">{comp2-provider}</meta>
+
+<authorgroup>
+  <author>
+    <personname>
+      <firstname>{author1-firstname}</firstname>
+      <surname>{author1-surname}</surname>
+    </personname>
+    <affiliation>
+      <jobtitle>{author1-jobtitle}</jobtitle>
+      <orgname>{author1-orgname}</orgname>
+    </affiliation>
+  </author>
+  <author>
+    <personname>
+      <firstname>{author2-firstname}</firstname>
+      <surname>{author2-surname}</surname>
+    </personname>
+    <affiliation>
+      <jobtitle>{author2-jobtitle}</jobtitle>
+      <orgname>{author2-orgname}</orgname>
+    </affiliation>
+  </author>
+  <author>
+    <personname>
+      <firstname>{author3-firstname}</firstname>
+      <surname>{author3-surname}</surname>
+    </personname>
+    <affiliation>
+      <jobtitle>{author3-jobtitle}</jobtitle>
+      <orgname>{author3-orgname}</orgname>
+    </affiliation>
+  </author>
+</authorgroup>
+
+<revhistory xml:id="rh-art-{article-id}">
+  <revision>
+    <date>{rev1-date}</date>
+    <revdescription>
+      <para>{rev1-description}</para>
+    </revdescription>
+  </revision>
+</revhistory>
+
+<abstract role="executivesummary">
+  <title>Summary</title>
+  <para>{executive-summary}</para>
+</abstract>
+
+<abstract>
+  <title>Disclaimer</title>
+  <para>{disclaimer}</para>
+</abstract>

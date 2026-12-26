@@ -1,0 +1,15 @@
+.pipeline-delete-dialog {
+  border:1px solid var(--line); border-radius:12px; background:var(--panel); color:var(--ink);
+  width:min(460px,calc(100vw - 32px)); max-height:80vh; padding:22px; overflow:auto; margin:auto; box-shadow:0 16px 80px #0005;
+}
+.pipeline-delete-dialog::backdrop { background:#071419b0; }
+.pipeline-delete-title { display:flex; align-items:center; gap:10px; }
+.pipeline-delete-title h2 { font-size:19px; font-weight:650; margin:0; color:var(--ink); }
+.pipeline-delete-icon { display:flex; align-items:center; justify-content:center; width:36px; height:36px; border-radius:8px; color:var(--danger); background:color-mix(in srgb,var(--danger),transparent 88%); flex:none; }
+.pipeline-delete-name { font-weight:600; margin:14px 0 7px; overflow-wrap:anywhere; }
+.pipeline-delete-dialog p:not(.pipeline-delete-name) { color:var(--secondary); font-size:14px; line-height:1.5; }
+.pipeline-delete-actions { display:flex; align-items:center; justify-content:flex-end; gap:10px; margin-top:22px; }
+.pipeline-delete-actions button { min-width:92px; padding:8px 14px; border-radius:8px; }
+.pipeline-delete-confirm { background:#b42336; border:1px solid #b42336; color:#fff; font-weight:600; }
+.pipeline-delete-confirm:hover:not(:disabled) { background:#941c2d; border-color:#941c2d; color:#fff; }
+.pipeline-delete-actions button:focus-visible { outline:2px solid var(--focus); outline-offset:2px; }

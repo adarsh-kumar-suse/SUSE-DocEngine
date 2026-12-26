@@ -1,0 +1,60 @@
+// Refsetup generic partner
+:article-id: gs_suse-rancher_meadow-lab
+:docslug: gs_suse-rancher_meadow-lab
+:base-name: gs_suse-rancher_meadow-lab
+:gs: 1
+:suse-product: SUSE Rancher Prime
+:suse-product-long: SUSE Rancher Prime
+:suse-product-provider: SUSE
+:partner: meadow-lab
+:partner-provider: meadow-lab
+:partner-product: 
+:partner-product-long: 
+:comp1: SUSE Rancher Prime
+:comp1-long: SUSE Rancher Prime
+:comp1-provider: SUSE
+:comp2: 
+:comp2-long: 
+:comp2-provider: meadow-lab
+:doctitle: Reviewed GS Fixture Title
+:title: Reviewed GS Fixture Title
+:docsubtitle: Reviewed GS Subtitle
+:subtitle: Reviewed GS Subtitle
+:rev1-date: 2026-12-01
+:rev1-description: Reviewed revision GS marker.
+:docdate: 
+:comp1-brand: 
+:comp1-version1: 
+:comp1-website: 
+:comp1-docs: 
+:comp2-brand: 
+:comp2-version1: 
+:comp2-website: 
+:comp2-docs: 
+:usecase: 
+:description: 
+:description-social: 
+:executive-summary: Reviewed summary GS marker.
+:metatask1: 
+:author1-firstname: Alice
+:author1-surname: Example
+:author1-jobtitle: Architect
+:author1-orgname: Example Lab
+:metatask2: 
+:metatask3: 
+:author2-firstname: Bob
+:author2-surname: Demo
+:author2-jobtitle: Engineer
+:author2-orgname: Demo Lab
+:author3-firstname: 
+:author3-surname: 
+:author3-jobtitle: 
+:author3-orgname: 
+:disclaimer: Reviewed disclaimer GS marker.
+
+:proof-brand: FirProofGS
+:proof-name: {proof-brand}
+
+// Reviewed document metadata
+:rev1-number: 
+:rev1-author: 

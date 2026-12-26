@@ -1,0 +1,84 @@
+:docinfo:
+include::./common_docinfo_vars.adoc[]
+include::./gs_suse-rancher_meadow-lab-vars.adoc[]
+[#art-{article-id}]
+
+// = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+// SUSE Technical Reference Documentation
+// {docsubtitle}
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+//
+// DOCUMENT ATTRIBUTES AND VARIABLES
+//
+// - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+// 1. Define variables (document attributes) in the vars file.
+// 2. Develop content and reference variables in the adoc file.
+// 3. Update the docinfo.xml file as needed.
+// 4. Update DC file (at a minimum, deactivate DRAFT mode)
+//
+// For further guidance, see
+//   https://github.com/SUSE/technical-reference-documentation/blob/main/common/templates/start/README.md
+// = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+
+= {title}: {subtitle}
+
+// stage-template-body-start
+== Introduction
+
+Body introduction GS marker.
+
+
+* Bullet GS marker.
+. Number one GS
+. Number two GS
+
+=== Scope
+
+Body scope GS marker.
+
+
+[cols="1,1"]
+|===
+| Component
+| Version
+| Fixture GS
+| 1.2.3
+|===
+
+
+.Image 1
+image::image_001.png[]
+
+
+[source,text]
+----
+echo reviewed-gs
+----
+
+
+== Validation
+
+Body validation GS marker.
+// stage-template-body-end
+
+// = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+// Do not modify below this break.
+// = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = =
+
+++++
+<?pdfpagebreak?>
+++++
+
+:leveloffset: 0
+
+== Legal notice
+include::common_trd_legal_notice.adoc[]
+
+++++
+<?pdfpagebreak?>
+++++
+
+:leveloffset: 0
+include::common_gfdl1.2_i.adoc[]
+
+//end

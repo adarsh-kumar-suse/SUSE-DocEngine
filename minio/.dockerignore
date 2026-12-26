@@ -1,0 +1,4 @@
+source/.git
+source/minio
+**/*.key
+**/.env
