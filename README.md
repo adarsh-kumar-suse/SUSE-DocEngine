@@ -4,7 +4,9 @@ A local documentation engineering workspace for partner-specific SUSE technical 
 
 ## Demo video
 
-The revised cinematic demo will be linked after final approval.
+[![Watch the cinematic product demo](docs/media/docengine-v6-demo-poster.jpg)](docs/media/docengine-v6-demo.mp4)
+
+[Watch or download the corrected full-quality 1080p demo (4:06)](docs/media/docengine-v6-demo.mp4).
 
 ## User Manual
 
