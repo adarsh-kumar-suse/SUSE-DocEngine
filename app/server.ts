@@ -1,3 +1,4 @@
+import { isExplicitDemo, portableBootstrapPassword } from "./persistence/bootstrap-admin.ts";
 import {getStage, makeStage, renderStage, saveStage, stageArtifact, ReviewStageError} from "./src/lib/reviewStage";
 import { validateVariables } from "./src/lib/variableValidator";
 import { bindUploadedReview, saveReviewCheckpoint, getReviewCheckpoint, getAutomaticReviewEditContext, saveReviewDraft, recoverSavedReview, deleteReviewCheckpoint, ReviewCheckpointError } from "./src/lib/reviewCheckpoint";
@@ -12,7 +13,7 @@ import cors from "cors";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
 import { google } from "googleapis";
-import {privateProviders,exportDocument,syncDocument} from "./task17/providers";
+import {privateProviders,exportDocument,syncDocument} from "./persistence/providers";
 import * as admin from "firebase-admin";
 import multer from "multer";
 import axios from "axios";
@@ -20,9 +21,9 @@ import fs from "fs";
 import os from "os";
 import { execFile, spawnSync } from "child_process";
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from "crypto";
-import { Reviews } from "./task17/review";
-import { Repository,seal,unseal } from "./task17/repository";
-import { digest as tokenDigest,copyMode,stageMode,reviewMode,portableMode } from "./task17/db";
+import { Reviews } from "./persistence/review";
+import { Repository,seal,unseal } from "./persistence/repository";
+import { digest as tokenDigest,copyMode,stageMode,reviewMode,portableMode } from "./persistence/db";
 import { DatabaseSync } from "node:sqlite";
 import dotenv from "dotenv";
 import {
@@ -202,7 +203,7 @@ if(process.env.DOCENGINE_STORE && !["postgres","sqlite"].includes(process.env.DO
 if((copyMode||stageMode||["3102","3103","3104","3105","3106"].includes(process.env.PORT||""))&&process.env.DOCENGINE_STORE!=="postgres")throw Error("Port 3102 is reserved for the isolated PostgreSQL store");
 const pgStore=process.env.DOCENGINE_STORE==="postgres"?new Repository():null;
 if(pgStore && !portableMode && (process.env.NODE_ENV!=="production" || !(reviewMode?["3104","3106"]:stageMode?["3104","3105"]:copyMode?["3103"]:["3102"]).includes(process.env.PORT||"") || process.env.DATA_DIR!=="local-data" || process.env.APP_URL!=="http://127.0.0.1:"+process.env.PORT))
-  throw Error("Use npm run task17 for isolated PostgreSQL");
+  throw Error("Use Docker Compose for the isolated PostgreSQL local lab");
 const reviews=pgStore?new Reviews(pgStore):null;
 const configuredDataDir = (process.env.DATA_DIR || "data").trim();
 const DATA_DIR = path.isAbsolute(configuredDataDir)
@@ -216,6 +217,7 @@ const SESSION_COOKIE_NAME = process.env.SESSION_COOKIE_NAME || "sd_session";
 const SESSION_TTL_MS = Number(process.env.SESSION_TTL_MS || 1000 * 60 * 60 * 24 * 7);
 const DEFAULT_APP_URL = process.env.APP_URL || "http://localhost:3000";
 const SUPER_ADMIN_USERNAME = (process.env.SUPER_ADMIN_USERNAME || "admin").trim().toLowerCase();
+const PORTABLE_ADMIN_BOOTSTRAP = { username: SUPER_ADMIN_USERNAME, password: process.env.SUPER_ADMIN_PASSWORD, demoMode: process.env.LAB_DEMO_MODE === "true", appUrl: DEFAULT_APP_URL };
 const ADMIN_SUPERUSER_ENABLED = (!pgStore||portableMode) && (process.env.ADMIN_SUPERUSER || "true").toLowerCase() !== "false";
 const PIPELINE_RESET_CONFIRMATION = "RESET PIPELINE DATA";
 const PARTNER_TEMPLATE_REGISTRY_FILE = path.join(
@@ -1363,7 +1365,7 @@ const seedAdminUser = () => {
   let adminUser = users.find((user) => normalizeIdentifier(user.username) === SUPER_ADMIN_USERNAME);
   if (!adminUser) {
     const now = nowIso();
-    const password = hashPassword("admin123");
+    const password = hashPassword(portableMode ? portableBootstrapPassword(PORTABLE_ADMIN_BOOTSTRAP) : "admin123");
     adminUser = {
       id: `local-admin-${Date.now()}`,
       email: "admin@local",
@@ -3276,6 +3278,10 @@ async function startServer() {
   );
 
   // API Routes
+  // Public hint is a Boolean only; verify the initialized account, not just environment values.
+  const demoAdmin = portableMode && isExplicitDemo(PORTABLE_ADMIN_BOOTSTRAP) ? getLocalUsers().find(user => normalizeIdentifier(user.username) === "admin") : undefined;
+  const demoLogin = Boolean(demoAdmin && verifyPassword("admin123", demoAdmin.passwordSalt, demoAdmin.passwordHash));
+  app.get("/api/auth/local-hint", (_req, res) => { res.set("Cache-Control", "no-store"); res.json({ demoLogin }); });
   app.get("/api/health", async (req, res) => {
     res.json({ 
       status: "ok", 

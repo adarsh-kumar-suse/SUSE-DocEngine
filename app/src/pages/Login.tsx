@@ -26,6 +26,12 @@ export default function Login({ onAuthenticated }: LoginProps) {
   const [displayName, setDisplayName] = React.useState('');
   const [password, setPassword] = React.useState('');
   const [confirmPassword, setConfirmPassword] = React.useState('');
+  const [demoLogin, setDemoLogin] = React.useState(false);
+  React.useEffect(() => {
+    let active = true;
+    axios.get('/api/auth/local-hint').then(response => { if (active) setDemoLogin(response.data?.demoLogin === true && window.location.hostname === '127.0.0.1'); }).catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   const handleBackendSession = async () => {
     const meResponse = await axios.get('/api/auth/me');
@@ -358,7 +364,7 @@ export default function Login({ onAuthenticated }: LoginProps) {
             </button>
 
             <p className="text-xs text-gray-400">
-              Sign in with an existing local account.</p>
+              {demoLogin ? 'Local demo login: admin / admin123 (localhost only).' : 'Sign in with the local username and password configured in your private .env.local.'}</p>
           </form>
         )}
 

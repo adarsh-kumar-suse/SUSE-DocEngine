@@ -7,7 +7,7 @@ import type { ReviewSnapshot } from "../src/lib/reviewCheckpoint";
 const fixture=(type:"gs"|"rc")=>{
   const partner=type==="gs"?"meadow-lab":"silver-path";
   const baseName=type+"_suse-rancher_"+partner;
-  const d=path.resolve("tests/fixtures",partner);
+  const d=path.resolve("unit-tests/fixtures",partner);
   return {baseName,main:fs.readFileSync(path.join(d,"adoc",baseName+".adoc"),"utf8"),vars:fs.readFileSync(path.join(d,"adoc",baseName+"-vars.adoc"),"utf8"),docinfo:fs.readFileSync(path.join(d,"adoc",baseName+"-docinfo.xml"),"utf8"),dc:fs.readFileSync(path.join(d,"DC-"+baseName),"utf8")};
 };
 const snapshot=():ReviewSnapshot=>({

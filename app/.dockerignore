@@ -15,7 +15,7 @@ container/secret*
 **/*.test.tsx
 **/*.test.mjs
 **/*.test.js
-**/tests
+**/unit-tests
 
 node_modules
 dist

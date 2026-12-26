@@ -8,7 +8,7 @@ RUN python3 -m venv /app/.venv && /app/.venv/bin/pip install --no-cache-dir -r b
 ENV PATH=/app/.venv/bin:$PATH NODE_ENV=production DOCENGINE_RUNTIME=container DOCENGINE_STORE=postgres DATA_DIR=local-data PORT=3000
 COPY --chown=node:node server.ts tsconfig.json vite.config.ts firebase-applet-config.json ./
 COPY --chown=node:node src ./src
-COPY --chown=node:node task17 ./task17
+COPY --chown=node:node persistence ./persistence
 COPY --chown=node:node backend ./backend
 COPY --chown=node:node common ./common
 COPY --chown=node:node catalog ./catalog

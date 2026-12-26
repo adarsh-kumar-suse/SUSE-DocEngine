@@ -28,6 +28,11 @@ export function pool(schema=portableMode?"docengine":stageMode?"task17_stage":co
     options:"-c search_path="+schema+" -c statement_timeout=15000"});
 }
 export const digest=(data:string|Buffer)=>createHash("sha256").update(data).digest("hex");
+export function matchesMigrationChecksum(sql:string,checksum:string) {
+  // Windows checkouts historically used CRLF. Accept only equal SQL bytes apart from line endings.
+  const lf=sql.replace(/\r\n/g,"\n");
+  return checksum===digest(sql)||checksum===digest(lf)||checksum===digest(lf.replace(/\n/g,"\r\n"));
+}
 export async function transaction<T>(db:Pool, run:(c:PoolClient)=>Promise<T>) {
   const c=await db.connect();
   try {
@@ -48,11 +53,11 @@ export function migrate(db:Pool) {
     await c.query(`CREATE SCHEMA IF NOT EXISTS ${name};
       CREATE TABLE IF NOT EXISTS schema_journal(version text PRIMARY KEY, checksum text NOT NULL, applied_at timestamptz DEFAULT now())`);
     const applied=[];
-    for(const file of readdirSync(path.join(projectRoot,"task17/sql")).filter(f=>/^\d{3}\.sql$/.test(f)).sort()){
-      const sql=readFileSync(path.join(projectRoot,"task17/sql",file),"utf8");
+    for(const file of readdirSync(path.join(projectRoot,"persistence/sql")).filter(f=>/^\d{3}\.sql$/.test(f)).sort()){
+      const sql=readFileSync(path.join(projectRoot,"persistence/sql",file),"utf8");
       const prior=await c.query("SELECT checksum FROM schema_journal WHERE version=$1",[file]);
       if(prior.rowCount){
-        if(prior.rows[0].checksum!==digest(sql)) throw Error("Migration checksum mismatch "+file);
+        if(!matchesMigrationChecksum(sql,prior.rows[0].checksum)) throw Error("Migration checksum mismatch "+file);
         continue;
       }
       await c.query(sql);

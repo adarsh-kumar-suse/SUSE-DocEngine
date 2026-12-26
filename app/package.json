@@ -9,10 +9,10 @@
     "preview": "vite preview",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
-    "test:reference-profiles": "tsx --test tests/referenceProfiles.test.ts",
+    "test:reference-profiles": "tsx --test unit-tests/referenceProfiles.test.ts",
     "python-setup": "python3 -m pip install -r backend/requirements.txt",
     "dev:linux": "NODE_ENV=development tsx server.ts",
-    "test": "tsx --test tests/*.test.ts",
+    "test": "tsx --test unit-tests/*.test.ts",
     "typecheck:ui": "tsc -p tsconfig.project-first-ui.json --noEmit"
   },
   "dependencies": {

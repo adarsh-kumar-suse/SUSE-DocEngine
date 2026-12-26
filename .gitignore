@@ -34,3 +34,8 @@
 **/.DS_Store
 
 **/node_modules
+# Publish only the placeholder templates; keep all configured files private
+!/.env.example
+!/.env
+/.env.local
+!/docs/media/docengine-v6-demo.mp4

@@ -24,6 +24,7 @@ MONO_FONTS = {
     "source code pro",
 }
 
+
 def iter_block_items(parent: Any) -> Iterable[Any]:
     if isinstance(parent, _Document):
         parent_elm = parent.element.body
@@ -57,7 +58,11 @@ def heading_level(style_name: str) -> Optional[int]:
 def is_list_paragraph(paragraph: Paragraph, text: str) -> bool:
     style_name = (paragraph.style.name or "").lower()
     has_num_pr = bool(paragraph._element.xpath("./w:pPr/w:numPr"))
-    return "list" in style_name or has_num_pr or bool(re.match(r"^\s*(?:[-*]|\d+[.)])\s+", text))
+    return (
+        "list" in style_name
+        or has_num_pr
+        or bool(re.match(r"^\s*(?:[-*]|\d+[.)])\s+", text))
+    )
 
 
 def is_numbered_list(paragraph: Paragraph, text: str) -> bool:
@@ -184,7 +189,9 @@ def collect_paragraph_image_rel_ids(paragraph: Paragraph) -> List[str]:
     return list(dict.fromkeys(rel_ids))
 
 
-def build_position(section_index: int, block_index: int, source_order: int) -> Dict[str, int]:
+def build_position(
+    section_index: int, block_index: int, source_order: int
+) -> Dict[str, int]:
     return {
         "section_index": section_index,
         "block_index": block_index,
@@ -243,7 +250,9 @@ def extract_image_blocks(
     return blocks
 
 
-def build_table_block(table: Table, section_index: int, block_index: int, source_order: int) -> Dict[str, Any]:
+def build_table_block(
+    table: Table, section_index: int, block_index: int, source_order: int
+) -> Dict[str, Any]:
     rows: List[List[str]] = []
     for row in table.rows:
         rows.append([normalize_cell_text(cell) for cell in row.cells])
@@ -258,7 +267,9 @@ def build_table_block(table: Table, section_index: int, block_index: int, source
     }
 
 
-def build_sections(doc_path: str, media_root_dir: str, media_prefix: str) -> List[Dict[str, Any]]:
+def build_sections(
+    doc_path: str, media_root_dir: str, media_prefix: str
+) -> List[Dict[str, Any]]:
     doc = Document(doc_path)
     sections: List[Dict[str, Any]] = []
     current_section: Optional[Dict[str, Any]] = None
@@ -341,7 +352,9 @@ def build_sections(doc_path: str, media_root_dir: str, media_prefix: str) -> Lis
                     "asset_path": "",
                     "caption": "",
                     "rows": [],
-                    "position": build_position(section_index, len(section["blocks"]), source_order),
+                    "position": build_position(
+                        section_index, len(section["blocks"]), source_order
+                    ),
                 }
                 if block_type == "code":
                     content_block["language"] = "text"
@@ -369,7 +382,11 @@ def build_sections(doc_path: str, media_root_dir: str, media_prefix: str) -> Lis
         elif isinstance(block, Table):
             section = ensure_section()
             section_index = len(sections) - 1
-            section["blocks"].append(build_table_block(block, section_index, len(section["blocks"]), source_order))
+            section["blocks"].append(
+                build_table_block(
+                    block, section_index, len(section["blocks"]), source_order
+                )
+            )
 
     return sections
 

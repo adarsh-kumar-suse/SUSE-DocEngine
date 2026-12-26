@@ -1,1 +1,9 @@
-app/tests/fixtures/** -whitespace
+# Reproducible source, templates and pinned JSON across Windows and Linux.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.mp4 binary
+*.pdf binary
+app/unit-tests/fixtures/** -whitespace

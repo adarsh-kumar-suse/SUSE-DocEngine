@@ -1,6 +1,6 @@
 # Local lab security boundary
 
-This is a local prototype, not a production-ready service. The default admin credential is intentionally limited to a localhost-only synthetic demo; do not expose the services on public or shared networks. Use new local PostgreSQL, MinIO and renderer credentials for every independent install. Do not commit .env, user data, rendered documents, browser/test captures, external service credentials, database exports or runtime volume copies.
+This is a local prototype, not a production-ready service. The public admin/admin123 pair is available only when explicitly selected in localhost-only synthetic demo mode. A normal installation requires a custom human login, and the unauthenticated hint never exposes its password; do not expose the services on public or shared networks. Use new local PostgreSQL, MinIO and renderer credentials for every independent install. Only the placeholder .env and .env.example are tracked. Keep populated .env.local, user data, real rendered documents, private browser/test captures, external credentials, database exports and runtime volume copies out of Git. Only reviewed synthetic manual screenshots are permitted.
 
 The DAPS service has no host-published port and no Docker socket; the app uses a private bearer-token render API. PostgreSQL and MinIO use project-scoped storage and separate application identities. Compose binds exposed ports to 127.0.0.1. Inspect network and volume scope before changing any deployment.
 

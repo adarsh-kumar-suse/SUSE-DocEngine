@@ -1,72 +1,155 @@
-# SUSE DocEngine — portable V6 local lab
+# SUSE DocEngine — Portable V6
 
-DocEngine creates partner-specific SUSE technical-documentation projects, reviews DOCX content, generates AsciiDoc source, and renders HTML/PDF using DAPS. Project pipelines and versions live in PostgreSQL; versioned artifacts live in MinIO.
+A local documentation engineering workspace for partner-specific SUSE technical documents: **project-first workflow, versioned pipelines, DOCX review, AsciiDoc, actual DAPS HTML/PDF, and durable PostgreSQL + MinIO storage.**
 
-**Local lab only, not a production deployment.** All public-facing host ports bind to loopback. Default DocEngine login is admin / admin123 for this prototype; the local demo account is not suitable for external users. Use fresh example credentials for each local installation, never production credentials. Google authentication and shared project expansion are deferred, and the Firebase configuration is a nonfunctional local placeholder.
+## Demo video
+
+The revised cinematic demo will be linked after final approval.
+
+## User Manual
+
+See the illustrated [User Manual](./USER_MANUAL.md) for first launch, project/version setup, DOCX review, actual rendering, variable catalog and persistent storage.
+
+## Features
+
+- Project-first dashboard, fixed partner per project and independently tracked pipeline versions.
+- Personal project workspace; create a version by copying prior content/assets or starting fresh, with a change summary.
+- Existing Structure Builder for GS/RC, partner/product selection, inline validation and reusable variables.
+- DOCX upload, review/editor, title/subtitle candidates, review freeze and staged draft generation.
+- Separate DAPS rendering service generates actual HTML and PDF; explicit Save keeps source and reviewed output separate.
+- Official SUSE TRD Variable Catalog refresh via GitHub Auto-Sync. Filter by source partner/type; select reusable variables, inspect original source evidence, preview/approve, save and validate.
+- PostgreSQL metadata/source revision storage, MinIO versioned document/artifact storage, isolated application identities and retained volume state.
+- Light and dark desktop themes, optional pgAdmin and MinIO Console for local inspection.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  Browser["Chrome / desktop browser"] -->|"Loopback APP_PORT"| App["DocEngine container<br/>React UI + Node/Express API"]
+  App -->|"SQL metadata + revisions"| Pg[("PostgreSQL<br/>project volume")]
+  App -->|"Versioned document objects"| Store[("MinIO<br/>artifact volume")]
+  App -->|"Private token-authenticated render API"| DAPS["DAPS renderer<br/>HTML / PDF"]
+  DAPS -->|"Shared private spool"| App
+  Admin["Optional pgAdmin"] --> Pg
+  App -.->|"Explicit Auto-Sync: public read only"| GitHub["Pinned SUSE TRD catalog"]
+```
+
+DAPS has no published host port and no Docker socket. PostgreSQL and MinIO use separate application credentials; published UI, storage, and management ports bind only to loopback. MinIO stores document binaries and render artifacts, while PostgreSQL records job, project, version, source and object metadata. Persistent volumes are owned by the Compose project.
+
+## Components
+
+| Component | Tested version / dependency |
+|---|---|
+| DocEngine | V6, React 19.2.5 / Vite 6.4.2 / TypeScript 5.8.3 |
+| Application API | Node 24.24.0, Express 4.22.1, pg 8.23.1 |
+| DOCX and renderer tooling | Python 3.11.2 inside application image; DAPS 4.0.~beta19 toolchain (pinned image digest) |
+| PostgreSQL | 17.12 (Debian bookworm image pinned by SHA-256) |
+| MinIO | Historical Community RELEASE.2025-10-15T17-29-55Z, commit 9e49d5e7a648f00e26f2246f4dc28e6b07f8c84a, built from SHA-256-verified public source using Go 1.24.8 |
+| pgAdmin | Optional pinned pgAdmin 4 image |
+| Container environment | Docker Desktop Linux/amd64, Engine 27.4.0 and Compose v2.31.0-desktop.2; previous separate Linux x86-64 Compose verification |
+
+The Node dependencies use the committed lockfile. App/DAPS/PostgreSQL/pgAdmin base images are pinned; MinIO public source archive is checksum-verified before compiling.
 
 ## Requirements
 
-- Docker Engine with Docker Compose v2 (Linux containers, x86_64 tested).
-- Internet access during the initial build for pinned vendor images, the pinned MinIO public source and package dependencies.
-- Sufficient disk/build resources; first build of MinIO can take several minutes.
-- Python 3 is optional for the preflight helper. Docker Desktop users need Linux containers. Windows PowerShell, Linux, and macOS with an x86_64 Linux Docker environment use the same Compose commands; non-x86 architecture and other physical machines have not been validated.
+- Docker with Compose v2; on Windows use Docker Desktop **Linux containers**, running and healthy.
+- Tested on Linux/amd64 (including Docker Desktop on Windows); unsupported architectures are not yet validated.
+- Internet on the first build to pull vendor images, package dependencies and the pinned MinIO public source; the first MinIO Go build can take several minutes.
+- Sufficient local disk and memory; all generated workspace data is stored in project-scoped Docker volumes.
+- A desktop browser, preferably Chrome. Python 3 is optional for the preflight helper, not required for the containerized application.
 
-## Quick start
+## Install / configure
 
-Clone this branch, then from its root make a local configuration:
+Clone this feature branch into a folder you choose. These commands build and start the container stack locally; no prior Docker volumes or EC2 state are required.
+
+**Windows PowerShell**
+
+```powershell
+git clone --branch feature/portable-docengine-v6 --single-branch https://github.com/adarsh-kumar-suse/SUSE-DocEngine.git
+Set-Location SUSE-DocEngine
+Copy-Item .env.example .env.local
+notepad .env.local
+docker compose --env-file .env.local config --quiet
+docker compose --env-file .env.local up -d --build --wait
+docker compose --env-file .env.local ps
+```
+
+**Linux / macOS with Linux containers**
 
 ```bash
 git clone --branch feature/portable-docengine-v6 --single-branch https://github.com/adarsh-kumar-suse/SUSE-DocEngine.git
 cd SUSE-DocEngine
-cp .env.example .env
-# Edit .env: host ports, project name, and replace-local-* example passwords/tokens.
-python3 preflight.py
-docker compose up -d --build --wait
-docker compose ps
+cp .env.example .env.local
+# Edit .env.local with a text editor before starting.
+python3 preflight.py .env.local  # optional host-port/config check
+docker compose --env-file .env.local config --quiet
+docker compose --env-file .env.local up -d --build --wait
+docker compose --env-file .env.local ps
 ```
 
-On PowerShell, substitute `Copy-Item .env.example .env` for `cp`. Set `COMPOSE_PROFILES=management` in .env to start the optional fifth service, pgAdmin. Start script `./start.sh` is an optional Linux convenience.
+Both tracked **.env** and **.env.example** contain identical public placeholder templates. Copy one to an ignored private .env.local, then use the explicit --env-file argument. Replace all example passwords/tokens for the local instance, select unused host ports, and choose a unique COMPOSE_PROJECT_NAME. Set LAB_ADMIN_USERNAME and LAB_ADMIN_PASSWORD once for DocEngine, PostgreSQL administrator, MinIO root and the pgAdmin password. pgAdmin uses PGADMIN_DEFAULT_EMAIL as its username. Keep separate DOCENGINE_DB_PASSWORD, S3_SECRET_KEY and DAPS_RENDER_TOKEN values for the internal service identities. Keep **.env.local private**, and never save configured values to either tracked template. Set COMPOSE_PROFILES=management to include optional pgAdmin; leave it empty for exactly four core services. The pgAdmin initial database setup may be slower than the four core services; wait for its login page before using it.
 
-Open the app on http://127.0.0.1:3110 (or APP_PORT). Fresh startup initializes the schema, default admin and personal project; no old pipelines, documents or object data are included.
+### Ports
 
-| UI/service | Default host port | Internal service |
-|---|---:|---|
-| DocEngine | 3110 | suse-doc-engine:3000 |
-| PostgreSQL | 15440 | postgres:5432 |
-| MinIO API | 19010 | minio:9000 |
-| MinIO Console | 19011 | minio:9001 |
-| pgAdmin (optional) | 15060 | pgadmin:8080 |
-| DAPS (private) | none | daps-renderer:8080 |
+Edit the host-port variables before first start. Internal names/ports are fixed.
 
-Set the listed host ports in .env to available values before first start. Keep internal service names/ports unchanged. In the MinIO console use your MINIO_ROOT_USER/MINIO_ROOT_PASSWORD. In pgAdmin use PGADMIN_DEFAULT_EMAIL/PGADMIN_DEFAULT_PASSWORD; register PostgreSQL at hostname postgres, port 5432, maintenance DB POSTGRES_DB, user POSTGRES_USER. The app has separate scoped PostgreSQL/MinIO identities. Never attach the Docker socket.
+| Service | Env key | Example host port | Internal |
+|---|---|---:|---|
+| DocEngine UI/API | APP_PORT | 3110 | suse-doc-engine:3000 |
+| PostgreSQL | POSTGRES_PORT | 15440 | postgres:5432 |
+| MinIO API | MINIO_API_PORT | 19010 | minio:9000 |
+| MinIO Console | MINIO_CONSOLE_PORT | 19011 | minio:9001 |
+| pgAdmin optional | PGADMIN_PORT | 15060 | pgadmin:8080 |
+| DAPS renderer | not published | — | daps-renderer:8080 |
 
-## Feature workflow
+Open http://127.0.0.1:3110 (or your APP_PORT). For an explicit localhost-only demo, set LAB_ADMIN_USERNAME=admin, LAB_ADMIN_PASSWORD=admin123 and LAB_DEMO_MODE=true in the private .env.local. Only this exact configured pair displays a public demo hint. For a normal fresh install choose a custom username/password, set LAB_DEMO_MODE=false and use those configured values; the UI never displays a custom password. The app seeds one default admin, empty projects/pipelines, and an empty versioned MinIO bucket. The tested Windows laptop used APP_PORT 3120, POSTGRES_PORT 15445, MINIO_API_PORT 19020, MINIO_CONSOLE_PORT 19021, PGADMIN_PORT 15065; these are configuration choices, not required defaults.
 
-1. Login, then Start a Project; choose a partner and validate the structure.
-2. Open your project, create additional pipelines or versions (copy previous or start fresh, with change summary).
-3. Upload DOCX in Pipeline Studio, review and freeze, generate a draft, render HTML/PDF and Save to Workspace.
-4. Variable Catalog reads the pinned official SUSE TRD source and can manually refresh with Auto-Sync. In the Saved Workspace vars editor, select variables by partner and RC/GS source, review source evidence and reusable badges, preview and approve; validate the final variables and reopen to verify persistence. Existing import restrictions and conflict handling remain intact.
-5. PostgreSQL tracks metadata and source revisions; MinIO stores versioned objects. The app communicates with the private DAPS service. Render provenance recording remains deferred.
+## Source layout
 
-## Data lifecycle
+```text
+app/
+  src/            React page/component/UI code
+  backend/        Python DOCX extraction and metadata helpers
+  persistence/    PostgreSQL, repository, object storage, SQL migrations
+  container/      Private DAPS/S3 client scripts
+  common/         TRD templates and preset assets
+  catalog/        Verified public TRD catalog
+  scripts/        Catalog rebuild/sync and renderer helper
+  unit-tests/     Deterministic regressions and synthetic fixtures
+renderer/         Private DAPS service/Dockerfile
+minio/            Pinned source build and bootstrap/Dockerfile
+postgres/         DB and optional pgAdmin initialization
+qa/               Reusable synthetic end-to-end tests (outside runtime)
+docs/             Actual local screenshots and demo assets
+```
 
-Named volumes are prefixed by COMPOSE_PROJECT_NAME and suffixes from .env. `docker compose down` stops services while preserving data; start again using `docker compose up -d --wait`. For a fresh independent instance, choose a new COMPOSE_PROJECT_NAME, new free ports, and new secrets. Never run `down -v` on data you want to retain. Initialized database and bucket credentials are not changed by editing .env later.
+## Lifecycle
 
-## Build and test
+- First install: docker compose --env-file .env.local up -d --build --wait
+- Start existing data: docker compose --env-file .env.local up -d --wait
+- Stop while retaining volume data: docker compose --env-file .env.local down
+- Build/recreate only updated app: docker compose --env-file .env.local build suse-doc-engine, then docker compose --env-file .env.local up -d --no-deps --no-build suse-doc-engine
+- To inspect mappings: docker compose --env-file .env.local ps and the MinIO Console / pgAdmin UI. Use your local env credentials; the app uses independent scoped storage identities.
+- Keep COMPOSE_PROJECT_NAME unique; never run docker compose --env-file .env.local down -v against data you want to keep. Changing bootstrap credentials after volume creation does not automatically rotate initialized credentials. Existing installations may retain their legacy service environment names; do not change them or add LAB_ADMIN_* on initialized volumes without a separately planned migration.
 
-The app Dockerfile builds frontend/backend using the lockfile; the renderer uses the pinned DAPS toolchain image; PostgreSQL and pgAdmin use pinned images. The MinIO Dockerfile verifies the SHA-256 of the historical public source archive, builds it from source and includes upstream license/notice; see [MinIO notes](minio/README.md). The upstream community build is archived/unpatched: use only locally for synthetic testing.
+## Source and QA checks
 
-For source regressions, with Node 24 and Python 3.11:
+With Node 24 and Python 3.11 in a Linux environment (Docker on Windows is recommended for symlink-based tests):
+
 ```bash
 cd app
 npm ci
 npm run typecheck:ui
 npm test
-python3 -m unittest discover -s tests -p test_trd_sync.py
+python3 -m unittest discover -s unit-tests -p test_trd_sync.py
 python3 scripts/trd_catalog.py --check
 npm run build
 ```
 
-Docker app-only rebuild: `docker compose build suse-doc-engine && docker compose up -d --no-deps --no-build suse-doc-engine`. Keep prior images tagged for intentional rollback. No database schema changes were introduced by this cleanup.
+See [QA instructions](./qa/README.md) and [verification checkpoint](./PROGRESS.md) for actual isolated browser, rendering, variable and persistence checks. Desktop Chrome verified V1/V2/V3, Auto-Sync, saved variables, real HTML/PDF output and all 70 versioned object bytes after final saved renders. The current local S3 helper spawns a synchronous process per asset; simultaneous preview loads may temporarily slow or block the app. A performance redesign is intentionally outside this release scope. Browser screenshots generated during QA are sanitized synthetic examples. Real documents, local credentials, database exports, volume contents, logs, caches and build outputs are excluded.
 
-See TASK_PLAN.md and PROGRESS.md for release checks. Runtime volumes, logs, real partner documents, private configuration, caches/build artifacts and credentials must never be committed.
+## Security and limitations
+
+**For private localhost synthetic testing only.** Do not expose this release to the internet or deploy with its prototype default admin credential. See [SECURITY.md](./SECURITY.md). The MinIO Community build is historical and unsupported; use a supported licensed/secure storage alternative for future production deployments, subject to review. See [MinIO source and licensing](./minio/README.md).
+
+Google authentication, shared-project expansion and recording per-render exact template/renderer provenance remain deferred. Existing personal-project pipeline versioning and source history are retained.

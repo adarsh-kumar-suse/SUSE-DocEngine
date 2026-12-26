@@ -8,7 +8,7 @@ import {deflateSync} from "node:zlib";
 import {fromSections} from "../src/lib/reviewDraft";
 import {getStage, makeStage, renderStage, saveStage, stageArtifact, ReviewStageError, assertSafeReviewedSvg, REVIEWED_MAPPER_VERSION} from "../src/lib/reviewStage";
 
-const repo=process.cwd(), sample=path.join(repo,"tests/fixtures/meadow-lab");
+const repo=process.cwd(), sample=path.join(repo,"unit-tests/fixtures/meadow-lab");
 const base="gs_suse-rancher_meadow-lab";
 const names=["adoc/"+base+".adoc","adoc/"+base+"-vars.adoc","adoc/"+base+"-docinfo.xml","DC-"+base];
 const check=(fn:()=>any,status:number)=>assert.throws(fn,(e:any)=>e instanceof ReviewStageError&&e.status===status);
