@@ -24,3 +24,6 @@
 
 ## Corrected cinematic demo
 - The approved replacement is the full-HD 1920x1080, 30 fps, 246-second master (47,711,890 bytes; SHA-256 51e266f06df49f24873f6dcf605cb7bab0c42e4de59c00d15db76e12c5a80701), with the actual 46-second cinematic still as README poster. The final master passed complete decode, screen/logo/crop checks and the identified 00:52 and 03:48 frames. Rejected versions are excluded from the new release history.
+
+## MinIO startup readiness correction
+- Independent Linux first empty-volume Compose start found the MinIO HTTP readiness endpoint can respond before IAM initialization; the one-shot setup reported Server not initialized yet and the container restarted. The approved narrow fix retries known transient startup/503/network failures within the existing single 60-second setup deadline, permanent authentication/configuration/policy errors fail closed, and readiness is still published only after the scoped app account verifies enabled bucket versioning. Four focused Go tests passed in the cached pinned MinIO Docker build. Fresh Windows and Linux cold-start retests pending.

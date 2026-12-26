@@ -9,7 +9,8 @@ RUN curl --fail --silent --show-error --location --max-time 180 https://codeload
     tar -xzf /tmp/minio-source.tar.gz --strip-components=1 -C /src && rm /tmp/minio-source.tar.gz && go mod download
 RUN CGO_ENABLED=0 go build -tags kqueue -trimpath -ldflags '-X github.com/minio/minio/cmd.Version=2025-10-15T17:29:55Z -X github.com/minio/minio/cmd.ReleaseTag=RELEASE.2025-10-15T17-29-55Z -X github.com/minio/minio/cmd.CommitID=9e49d5e7a648f00e26f2246f4dc28e6b07f8c84a -X github.com/minio/minio/cmd.ShortCommitID=9e49d5e7a648' -o /out/minio .
 COPY bootstrap.go /src/docengine-bootstrap/main.go
-RUN CGO_ENABLED=0 go build -trimpath -o /out/bootstrap ./docengine-bootstrap
+COPY bootstrap_test.go /src/docengine-bootstrap/main_test.go
+RUN CGO_ENABLED=0 go test ./docengine-bootstrap && CGO_ENABLED=0 go build -trimpath -o /out/bootstrap ./docengine-bootstrap
 FROM scratch
 COPY --from=build /out/minio /usr/local/bin/minio
 COPY --from=build /src/LICENSE /licenses/minio/LICENSE

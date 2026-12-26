@@ -1,6 +1,6 @@
 package main
 import (
- "context"; "encoding/json"; "errors"; "fmt"; "net/http"; "os"; "os/exec"; "os/signal"; "regexp"; "syscall"; "time"
+ "context"; "encoding/json"; "errors"; "fmt"; "net"; "net/http"; "os"; "os/exec"; "os/signal"; "regexp"; "strings"; "syscall"; "time"
  "github.com/minio/madmin-go/v3"
  "github.com/minio/minio-go/v7"
  "github.com/minio/minio-go/v7/pkg/credentials"
@@ -8,8 +8,49 @@ import (
 const endpoint="127.0.0.1:9000"
 const readyFile="/tmp/docengine-minio-ready"
 func health() bool { c:=http.Client{Timeout:2*time.Second}; res,e:=c.Get("http://"+endpoint+"/minio/health/ready"); if e!=nil{return false}; defer res.Body.Close();return res.StatusCode==200 }
-func setup() error {
- ctx,cancel:=context.WithTimeout(context.Background(),60*time.Second);defer cancel()
+
+// The HTTP ready probe can precede IAM initialization on a new data volume.
+// Retry only known temporary startup failures, never permission/config errors.
+func transientStartup(err error) bool {
+ if err==nil||errors.Is(err,context.Canceled)||errors.Is(err,context.DeadlineExceeded){return false}
+ s3:=minio.ToErrorResponse(err)
+ admin:=madmin.ToErrorResponse(err)
+ for _,code:=range []string{s3.Code,admin.Code}{
+  switch code {
+  case "AccessDenied","InvalidAccessKeyId","SignatureDoesNotMatch","XMinioAdminInvalidArgument","InvalidArgument","InvalidRequest","Unauthorized":
+   return false
+  }
+ }
+ for _,code:=range []string{s3.Code,admin.Code}{
+  switch code {
+  case "XMinioServerNotInitialized","XMinioAdminServerNotInitialized","ServiceUnavailable":
+   return true
+  }
+ }
+ if s3.StatusCode==http.StatusServiceUnavailable{return true}
+ if strings.TrimSpace(err.Error())=="Server not initialized yet, please try again." {return true}
+ var networkError net.Error
+ if errors.As(err,&networkError)&&(networkError.Timeout()||networkError.Temporary()){return true}
+ return errors.Is(err,syscall.ECONNREFUSED)||errors.Is(err,syscall.ECONNRESET)
+}
+
+func retrySetup(ctx context.Context, attempt func(context.Context) error, delay time.Duration) error {
+ for {
+  if err:=ctx.Err();err!=nil{return err}
+  err:=attempt(ctx)
+  if err==nil{return nil}
+  if !transientStartup(err){return err}
+  timer:=time.NewTimer(delay)
+  select {
+  case <-ctx.Done():
+   timer.Stop()
+   return fmt.Errorf("MinIO bootstrap readiness timeout: %w",ctx.Err())
+  case <-timer.C:
+  }
+ }
+}
+
+func setup(ctx context.Context) error {
  u,p:=os.Getenv("MINIO_ROOT_USER"),os.Getenv("MINIO_ROOT_PASSWORD"); key,secret,bucket:=os.Getenv("S3_ACCESS_KEY"),os.Getenv("S3_SECRET_KEY"),os.Getenv("S3_BUCKET")
  if !regexp.MustCompile(`^[a-z0-9][a-z0-9-]{2,61}$`).MatchString(bucket)||key==u||len(key)<3||len(secret)<8||len(p)<8 {return errors.New("invalid bootstrap configuration")}
  root,e:=madmin.New(endpoint,u,p,false);if e!=nil{return e}; s,e:=minio.New(endpoint,&minio.Options{Creds:credentials.NewStaticV4(u,p,""),Secure:false});if e!=nil{return e}
@@ -27,6 +68,6 @@ func main(){
  done:=make(chan error,1);go func(){done<-cmd.Wait()}();sig:=make(chan os.Signal,1);signal.Notify(sig,syscall.SIGTERM,syscall.SIGINT)
  stop:=func(){_ = cmd.Process.Signal(syscall.SIGTERM);select{case <-done:case <-time.After(8*time.Second):_ = cmd.Process.Kill();<-done}}
  for i:=0;!health();i++ {if i>=90{stop();fmt.Fprintln(os.Stderr,"MinIO readiness timeout");os.Exit(1)};select{case <-done:os.Exit(1);case <-sig:stop();return;case <-time.After(time.Second):}}
- if e:=setup();e!=nil{fmt.Fprintln(os.Stderr,"MinIO bootstrap failed:",e);stop();os.Exit(1)};if e:=os.WriteFile(readyFile,[]byte("ready\n"),0600);e!=nil{stop();panic(e)}
+ ctx,cancel:=context.WithTimeout(context.Background(),60*time.Second);e:=retrySetup(ctx,setup,time.Second);cancel();if e!=nil{fmt.Fprintln(os.Stderr,"MinIO bootstrap failed:",e);stop();os.Exit(1)};if e:=os.WriteFile(readyFile,[]byte("ready\n"),0600);e!=nil{stop();panic(e)}
  select{case e:=<-done:if e!=nil{os.Exit(1)};case <-sig:_ = os.Remove(readyFile);stop()}
 }
