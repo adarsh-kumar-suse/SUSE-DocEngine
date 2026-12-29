@@ -61,6 +61,10 @@ services:
       SUPER_ADMIN_USERNAME: ${LAB_ADMIN_USERNAME:-${SUPER_ADMIN_USERNAME:-admin}}
       SUPER_ADMIN_PASSWORD: ${LAB_ADMIN_PASSWORD:-${SUPER_ADMIN_PASSWORD:-}}
       LAB_DEMO_MODE: "${LAB_DEMO_MODE:-false}"
+      APP_BIND_HOST: "${APP_BIND_HOST:-127.0.0.1}"
+      LAB_ALLOW_LAN: "${LAB_ALLOW_LAN:-false}"
+      APP_HOST: "${APP_HOST:-127.0.0.1}"
+      APP_PORT: "${APP_PORT:?set APP_PORT}"
       APP_URL: http://${APP_HOST:-127.0.0.1}:${APP_PORT:?set APP_PORT}
       CORS_ORIGINS: http://${APP_HOST:-127.0.0.1}:${APP_PORT:?set APP_PORT}
       SESSION_COOKIE_NAME: docengine_${COMPOSE_PROJECT_NAME:-docengine-portable}_session
@@ -71,7 +75,7 @@ services:
       S3_SECRET_KEY: ${S3_SECRET_KEY}
       DAPS_RENDER_URL: http://daps-renderer:8080
       DAPS_RENDER_TOKEN: ${DAPS_RENDER_TOKEN}
-    ports: ["127.0.0.1:${APP_PORT:?set APP_PORT}:3000"]
+    ports: ["${APP_BIND_HOST:-127.0.0.1}:${APP_PORT:?set APP_PORT}:3000"]
     depends_on:
       postgres: {condition: service_healthy}
       minio: {condition: service_healthy}
@@ -84,7 +88,7 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     healthcheck:
-      test: [CMD-SHELL, "curl -fsS -o /dev/null -H 'Host: ${APP_HOST:-127.0.0.1}:${APP_PORT}' http://127.0.0.1:3000/"]
+      test: [CMD-SHELL, 'curl -fsS -o /dev/null -H "Host: $${APP_HOST}:$${APP_PORT}" http://127.0.0.1:3000/']
       interval: 10s
       timeout: 5s
       retries: 20

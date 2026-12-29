@@ -1,6 +1,6 @@
-# SUSE DocEngine V6 - User Manual
+# SUSE DocEngine V7 - User Manual
 
-Use this guide for a fresh local desktop installation. The screenshots show the actual Windows Docker Desktop/Chrome synthetic test project; no customer documents are included.
+Use this guide for a fresh local desktop installation (V7 retains the V6 workflow). The screenshots show the actual Windows Docker Desktop/Chrome synthetic test project; no customer documents are included.
 
 ## 1. Install and launch
 
@@ -12,7 +12,7 @@ docker compose --env-file .env.local up -d --build --wait
 docker compose --env-file .env.local ps
 ~~~
 
-Open `http://127.0.0.1:<APP_PORT>` in Chrome. For a fresh localhost-only demo explicitly set LAB_ADMIN_USERNAME=admin, LAB_ADMIN_PASSWORD=admin123, LAB_DEMO_MODE=true; the Email & Password tab will show the known demo pair. For a private custom login set LAB_DEMO_MODE=false and choose your LAB_ADMIN_USERNAME and LAB_ADMIN_PASSWORD; the login screen will direct you to the private configuration without showing your password. The first dashboard has no personal projects/pipelines or jobs.
+Open `http://127.0.0.1:<APP_PORT>` in Chrome. For a fresh localhost-only demo explicitly set LAB_ADMIN_USERNAME=admin, LAB_ADMIN_PASSWORD=admin123, LAB_DEMO_MODE=true; the Email & Password tab will show the known demo pair. For a private custom login set LAB_DEMO_MODE=false and choose your LAB_ADMIN_USERNAME and LAB_ADMIN_PASSWORD; the login screen will direct you to the private configuration without showing your password. The first dashboard has no personal projects/pipelines or jobs. To use V7 trusted private LAN mode, follow the exact README opt-in and private IPv4 configuration; the public demo credential is never permitted on LAN.
 
 ![Explicit demo login hint](docs/images/33-local-demo-login.png)
 
@@ -77,6 +77,12 @@ In Studio's Saved Workspace, select the document-specific `-vars.adoc` source, t
 ![Validate variables](docs/images/14-variable-validation.png)
 
 ![Reopened saved variable source](docs/images/15-variable-reopen.png)
+
+## 5a. Download final source ZIP (V7)
+
+After explicit Save, open **Saved Workspace**, save any changed source/vars file, then select **Download Source ZIP**. The same download is offered as a compact icon next to the pipeline/version row actions. Export uses the selected version's exact saved source revision, not an unsaved draft or the current editor buffer. Fresh/unsaved and unverifiable copied versions cannot export.
+
+In normal Chrome, the browser saves a named `.zip` to its configured Downloads location. Extract the archive to a new folder. It contains DC, main `.adoc`, `-vars.adoc`, `-docinfo.xml`, committed shared dependencies and source media with regular copies of the recognized image alias; no rendered HTML/PDF build, original DOCX, DB contents, unrelated project or internal mutable manifest. The extracted source can be shared with the document manager or added to the appropriate reference repository. See README for localhost demo, private install, and opt-in trusted private-LAN access.
 
 ## 6. Create additional pipeline versions
 

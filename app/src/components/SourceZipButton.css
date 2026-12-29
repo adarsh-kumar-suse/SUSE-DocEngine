@@ -1,0 +1,12 @@
+.source-zip-control { position:relative;display:inline-flex;flex-direction:column;align-items:flex-start;gap:4px; }
+.source-zip-trigger { display:inline-flex; }
+.source-zip-button {
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  min-height:30px;padding:5px 10px;border:1px solid var(--line);border-radius:8px;
+  background:var(--panel);color:var(--ink);font-size:12px;font-weight:600;white-space:nowrap;
+}
+.source-zip-button:hover:not(:disabled) { border-color:var(--focus);background:color-mix(in srgb,var(--focus),var(--panel) 92%); }
+.source-zip-button:focus-visible { outline:2px solid var(--focus);outline-offset:2px; }
+.source-zip-button:disabled { opacity:.55;cursor:not-allowed; }
+.source-zip-compact .source-zip-button { min-width:32px;padding:5px; }
+.source-zip-error { color:var(--danger);max-width:240px;font-size:12px;white-space:normal;overflow-wrap:anywhere;line-height:1.35; }

@@ -1,3 +1,4 @@
+import SourceZipButton from '../components/SourceZipButton';
 import SuccessNotice from '../components/SuccessNotice';
 import { useLayoutContext } from '../components/Layout';
 import StructuredReview, { type FrozenReview } from "../components/StructuredReview";
@@ -36,6 +37,8 @@ type JobRecord = {
   status?: string;
   reviewUploadId?:string;
   reviewedSavedCheckpointId?:string;
+  reviewedSavedAt?:string;
+  sourceExportAvailable?:boolean;
   renderArtifacts?: {htmlBuildDir?:string;htmlFile?:string;html?:string;pdf?:string};
   pipelineWorkspace?: {
     partnerName: string; doctype: string;
@@ -792,16 +795,22 @@ export default function PipelineStudio() {
       {step===2 && workspaceView==='saved' && savedRenderStale && <div className="reviewed-stage-warning" role="status">Saved source files changed. Run DAPS again to refresh the saved render; the reviewed draft preview remains separate.</div>}
       <div className="studio-grid" hidden={step!==2 || !canOpenWorkspace || (!!frozenReview && workspaceView==='draft')}>
         <section className="suse-card studio-source">
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-white flex items-center gap-2">
               <FolderTree size={14} className="text-suse-pine" />
               Workspace Files
             </h2>
+            <div className="flex flex-wrap items-center gap-2">
+              {jobId && <SourceZipButton key={jobId} jobId={jobId}
+                available={job?.sourceExportAvailable===true}
+                disabled={unsavedChanges||saveLoading||fileLoading||renderLoading||stageBusy}
+                disabledReason={unsavedChanges?'Save the source file before downloading.':undefined}/>}
             {isPipelineVars && job?.pipelineWorkspace ?
               <VariablePicker type={job.pipelineWorkspace.doctype} partner={job.pipelineWorkspace.partnerName}
                 solution={tree?.documentbase || ''} jobId={jobId} disabled={unsavedChanges || fileLoading || saveLoading}
                 onSaved={content => {if(sourceRevision.current)void loadFileContent(selectedFilePath);setFileContent(content); setSavedContent(content); setStatus('Variables saved.');}}/> :
             <span className="text-xs text-gray-500">{editableFiles.length} editable</span>}
+            </div>
           </div>
 
           <div className="file-tree rounded-xl border border-white/10 bg-suse-dark/70 p-3 max-h-64 overflow-auto custom-scrollbar">

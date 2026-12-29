@@ -3,6 +3,7 @@ import { Eye, Pencil, Trash2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { clsx } from 'clsx';
 import './PipelineTable.css';
+import SourceZipButton from './SourceZipButton';
 
 export type JobStatus = 'pending' | 'processing' | 'completed' | 'failed';
 
@@ -28,6 +29,9 @@ export type JobRecord = {
   createdAt?: string;
   updatedAt?: string;
   status?: JobStatus;
+  reviewedSavedCheckpointId?: string;
+  reviewedSavedAt?: string;
+  sourceExportAvailable?: boolean;
 };
 
 const statusBadgeClass = (status: JobStatus | undefined) => {
@@ -120,6 +124,7 @@ export default function PipelineTable({jobs,projectNameById,onEdit,onDelete,onNe
                         <button onClick={() => onEdit(job)} className="px-3 py-1.5 rounded-lg border border-white/10 hover:bg-white/5 text-xs inline-flex items-center gap-1">
                           <Pencil size={12} /> Edit
                         </button>
+                        {job.pipelineWorkspace?.rootPath && <SourceZipButton compact jobId={job.id} available={job.sourceExportAvailable===true} disabled={busy}/>}
                         <button type="button" disabled={busy} onClick={(event) => requestDelete(job,event.currentTarget)} className="px-3 py-1.5 rounded-lg border border-red-500/40 text-red-300 hover:bg-red-500/10 text-xs inline-flex items-center gap-1">
                           <Trash2 size={12} /> Delete
                         </button>

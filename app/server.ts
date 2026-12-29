@@ -1,4 +1,5 @@
 import { isExplicitDemo, portableBootstrapPassword } from "./persistence/bootstrap-admin.ts";
+import { validatePortableNetwork, lanAccountPassword } from "./persistence/network-config";
 import {getStage, makeStage, renderStage, saveStage, stageArtifact, ReviewStageError} from "./src/lib/reviewStage";
 import { validateVariables } from "./src/lib/variableValidator";
 import { bindUploadedReview, saveReviewCheckpoint, getReviewCheckpoint, getAutomaticReviewEditContext, saveReviewDraft, recoverSavedReview, deleteReviewCheckpoint, ReviewCheckpointError } from "./src/lib/reviewCheckpoint";
@@ -22,6 +23,7 @@ import os from "os";
 import { execFile, spawnSync } from "child_process";
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from "crypto";
 import { Reviews } from "./persistence/review";
+import { savedSourceZip, SourceZipError, provenCopy } from "./persistence/sourceZip";
 import { Repository,seal,unseal } from "./persistence/repository";
 import { digest as tokenDigest,copyMode,stageMode,reviewMode,portableMode } from "./persistence/db";
 import { DatabaseSync } from "node:sqlite";
@@ -199,6 +201,8 @@ type PipelineWorkspaceRecord = {
 };
 
 // Initialize Data Storage
+// Reject unsafe network/demo configuration before initializing the portable DB.
+const PORTABLE_NETWORK = portableMode ? validatePortableNetwork(process.env) : {lan:false};
 if(process.env.DOCENGINE_STORE && !["postgres","sqlite"].includes(process.env.DOCENGINE_STORE))throw Error("Unknown store");
 if((copyMode||stageMode||["3102","3103","3104","3105","3106"].includes(process.env.PORT||""))&&process.env.DOCENGINE_STORE!=="postgres")throw Error("Port 3102 is reserved for the isolated PostgreSQL store");
 const pgStore=process.env.DOCENGINE_STORE==="postgres"?new Repository():null;
@@ -217,7 +221,7 @@ const SESSION_COOKIE_NAME = process.env.SESSION_COOKIE_NAME || "sd_session";
 const SESSION_TTL_MS = Number(process.env.SESSION_TTL_MS || 1000 * 60 * 60 * 24 * 7);
 const DEFAULT_APP_URL = process.env.APP_URL || "http://localhost:3000";
 const SUPER_ADMIN_USERNAME = (process.env.SUPER_ADMIN_USERNAME || "admin").trim().toLowerCase();
-const PORTABLE_ADMIN_BOOTSTRAP = { username: SUPER_ADMIN_USERNAME, password: process.env.SUPER_ADMIN_PASSWORD, demoMode: process.env.LAB_DEMO_MODE === "true", appUrl: DEFAULT_APP_URL };
+const PORTABLE_ADMIN_BOOTSTRAP = { username: SUPER_ADMIN_USERNAME, password: process.env.SUPER_ADMIN_PASSWORD, demoMode: process.env.LAB_DEMO_MODE === "true", appUrl: DEFAULT_APP_URL, bindHost: process.env.APP_BIND_HOST, allowLan:PORTABLE_NETWORK.lan };
 const ADMIN_SUPERUSER_ENABLED = (!pgStore||portableMode) && (process.env.ADMIN_SUPERUSER || "true").toLowerCase() !== "false";
 const PIPELINE_RESET_CONFIRMATION = "RESET PIPELINE DATA";
 const PARTNER_TEMPLATE_REGISTRY_FILE = path.join(
@@ -3214,7 +3218,17 @@ async function startServer() {
     upsertLocalUsersInProfiles();
     migrateExistingJobsToProjects();
   }
-  if(portableMode)seedAdminUser();
+  if(portableMode) {
+    if(PORTABLE_NETWORK.lan) {
+      const users=getLocalUsers();
+      const configured=users.find(u=>normalizeIdentifier(u.username)===SUPER_ADMIN_USERNAME);
+      if(users.length && (!configured || !verifyPassword(process.env.SUPER_ADMIN_PASSWORD!,configured.passwordSalt,configured.passwordHash)))
+        throw Error("LAN startup requires the configured administrator to match the initialized account. Do not change bootstrap credentials to rotate an existing volume.");
+      if(users.some(u=>u.provider==="local" && verifyPassword("admin123",u.passwordSalt,u.passwordHash)))
+        throw Error("LAN startup rejects any initialized account using the public demo password. Preserve the local volume and plan credential remediation separately.");
+    }
+    seedAdminUser();
+  }
   else initializeFirebaseAdmin();
 
   if(pgStore)app.use((req,res,next)=>{
@@ -3375,6 +3389,7 @@ async function startServer() {
       const username = normalizeIdentifier(usernameInput);
       const displayName = (req.body?.displayName as string | undefined)?.trim() || username;
 
+      if (PORTABLE_NETWORK.lan && !lanAccountPassword(password)) return sendApiError(res, 400, "WEAK_PASSWORD", "LAN mode requires a private password of at least 16 characters.");
       if (password.length < 6) {
         return sendApiError(res, 400, "WEAK_PASSWORD", "Password must be at least 6 characters.");
       }
@@ -3454,7 +3469,7 @@ async function startServer() {
         (user) =>
           normalizeIdentifier(user.email) === identifier || normalizeIdentifier(user.username) === identifier,
       );
-      if (!matched || !verifyPassword(password, matched.passwordSalt, matched.passwordHash)) {
+      if (!matched || (PORTABLE_NETWORK.lan && !lanAccountPassword(password)) || !verifyPassword(password, matched.passwordSalt, matched.passwordHash)) {
         return sendApiError(res, 401, "INVALID_CREDENTIALS", "Invalid username/email or password.");
       }
       upsertUserProfile(
@@ -5881,12 +5896,27 @@ async function startServer() {
 
   const withPersonalEditions = (jobs: JobRecord[]) => {
     if(!pgStore || !jobs.length)return jobs;
-    const rows=pgStore.query(`SELECT e.job_id,e.logical_pipeline_id,e.edition_no,e.creation_mode,e.change_summary,
-      (SELECT max(edition_no) FROM personal_pipeline_editions h WHERE h.logical_pipeline_id=e.logical_pipeline_id) AS latest_edition_no
-      FROM personal_pipeline_editions e JOIN jobs j ON j.id=e.job_id WHERE j.owner_id=$1`,jobs[0].userId).rows;
+    const rows=pgStore.query(`SELECT j.id AS job_id,e.logical_pipeline_id,e.edition_no,e.creation_mode,e.change_summary,
+      (SELECT max(edition_no) FROM personal_pipeline_editions h WHERE h.logical_pipeline_id=e.logical_pipeline_id) AS latest_edition_no,
+      (SELECT count(*)=4 FROM saved_sources s WHERE s.job_id=j.id AND s.pipeline_id=j.pipeline_id AND s.version_id=w.version_id) AS has_source,
+      EXISTS(SELECT 1 FROM generation_runs g JOIN pipeline_versions v ON v.pipeline_id=g.pipeline_id AND v.id=g.saved_version
+        WHERE g.job_id=j.id AND g.pipeline_id=j.pipeline_id AND g.checkpoint_id=j.record->>'reviewedSavedCheckpointId'
+          AND g.manifest->>'committed'='true' AND v.source_job_id=j.id AND v.version_no<=wv.version_no) AS has_commit
+      FROM jobs j LEFT JOIN personal_pipeline_editions e ON j.id=e.job_id
+      LEFT JOIN workspace_heads w ON w.job_id=j.id AND w.pipeline_id=j.pipeline_id
+      LEFT JOIN pipeline_versions wv ON wv.id=w.version_id AND wv.pipeline_id=w.pipeline_id
+      WHERE j.owner_id=$1 AND j.removed_at IS NULL`,jobs[0].userId).rows;
     const byJob=new Map(rows.map(r=>[r.job_id,r]));
-    return jobs.map(j=>{const e=byJob.get(j.id);return e?{...j,logicalPipelineId:e.logical_pipeline_id,editionNo:e.edition_no,latestEditionNo:e.latest_edition_no,
-      creationMode:e.creation_mode,changeSummary:e.change_summary}:j});
+    return jobs.map(j=>{
+      const e=byJob.get(j.id);
+      let sourceExportAvailable=false;
+      if(e?.has_source && j.reviewedSavedCheckpointId && j.reviewedSavedAt) {
+        try {sourceExportAvailable=e.has_commit===true ||
+          (e.creation_mode==="copy" && provenCopy(pgStore!,j.userId,j.id));}catch{/* Unverified copy remains unavailable. */}
+      }
+      return {...j,sourceExportAvailable,...(e?.logical_pipeline_id?{logicalPipelineId:e.logical_pipeline_id,editionNo:e.edition_no,latestEditionNo:e.latest_edition_no,
+        creationMode:e.creation_mode,changeSummary:e.change_summary}:{})};
+    });
   };
 
   app.get("/api/jobs", requireAuth, (req: AuthedRequest, res) => {
@@ -5910,6 +5940,19 @@ async function startServer() {
     const job = jobs.find((j) => j.id === req.params.id && j.userId === authUser.id);
     if (!job) return sendApiError(res, 404, "NOT_FOUND", "Job not found.");
     res.json(withPersonalEditions([job])[0]);
+  });
+
+  app.get("/api/pipeline/:jobId/source.zip", requireAuth, (req: AuthedRequest, res) => {
+    res.set("Cache-Control", "private, no-store");
+    res.set("X-Content-Type-Options", "nosniff");
+    if (!pgStore || !reviews) return sendApiError(res, 409, "SOURCE_UNAVAILABLE", "Final saved source export requires the portable workspace store.");
+    try {
+      const result = savedSourceZip(pgStore, reviews.objects, getAuthUser(req).id, req.params.jobId);
+      return res.type("application/zip").attachment(result.filename).send(result.bytes);
+    } catch(error) {
+      if (error instanceof SourceZipError) return sendApiError(res,error.status,"SOURCE_EXPORT_FAILED",error.message);
+      return sendApiError(res,500,"SOURCE_EXPORT_FAILED","Unable to read the final saved source safely. Please retry.");
+    }
   });
 
   app.get("/api/pipeline/:jobId/workspace-tree", requireAuth, (req: AuthedRequest, res) => {

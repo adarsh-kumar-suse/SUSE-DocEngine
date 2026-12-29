@@ -1,4 +1,4 @@
-FROM registry.opensuse.org/documentation/containers/15.6/opensuse-daps-toolchain@sha256:2d42f3b5293eb3dd3cc62b00bba75afdbd10321da1a49b2893f4576b3b2c6f8a
+FROM registry.opensuse.org/documentation/containers/15.6/opensuse-daps-toolchain@sha256:0b0d390a6262d4a82656184b0023ff4cb3c709a725946b64388e079198b92a3c
 COPY renderer.py /opt/docengine/renderer.py
 ENV HOME=/tmp PYTHONUNBUFFERED=1
 EXPOSE 8080

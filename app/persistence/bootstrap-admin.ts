@@ -4,6 +4,8 @@ type BootstrapConfig = {
   password: string | undefined;
   demoMode: boolean;
   appUrl: string;
+  bindHost?: string;
+  allowLan?: boolean;
 };
 
 function loopbackOnly(appUrl: string): boolean {
@@ -17,7 +19,8 @@ function loopbackOnly(appUrl: string): boolean {
 
 export function isExplicitDemo(config: BootstrapConfig): boolean {
   return config.demoMode && config.username === 'admin' &&
-    config.password === 'admin123' && loopbackOnly(config.appUrl);
+    config.password === 'admin123' && (config.bindHost || '127.0.0.1') === '127.0.0.1' &&
+    !config.allowLan && loopbackOnly(config.appUrl);
 }
 
 export function portableBootstrapPassword(config: BootstrapConfig): string {
